@@ -1,6 +1,6 @@
 # Salesflow frontend
 
-Frontend tĩnh dùng HTML/CSS/JavaScript thuần, kết nối đến NestJS API tại `http://localhost:3000/api`.
+Frontend tĩnh dùng HTML/CSS/JavaScript thuần, kết nối đến NestJS API trên cổng `3000`.
 
 ## Chạy local
 
@@ -19,14 +19,14 @@ Frontend tĩnh dùng HTML/CSS/JavaScript thuần, kết nối đến NestJS API 
 
 ## Kết nối API
 
-Mặc định API ở `http://localhost:3000/api`. Để đổi địa chỉ, mở DevTools Console trên trang và chạy:
+Frontend tự dùng hostname của trang đang mở để tạo địa chỉ API, ví dụ `http://localhost:3000/api` hoặc `http://127.0.0.1:3000/api`. Backend cho phép CORS từ `localhost:5173` và `127.0.0.1:5173`. Để đổi địa chỉ API thủ công, mở DevTools Console trên trang và chạy:
 
 ```js
 localStorage.setItem('salesflow_api', 'http://localhost:3000/api');
 location.reload();
 ```
 
-Backend bật CORS trong `src/main.ts` để cho phép frontend local gọi API.
+Sau khi đổi địa chỉ, tải lại trang. Nếu API không truy cập được, giao diện sẽ hiện thông báo kèm địa chỉ đang được gọi.
 
 ## Giới hạn theo API hiện có
 

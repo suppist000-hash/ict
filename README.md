@@ -46,6 +46,21 @@ cổng `27017`, đổi mapping thành `127.0.0.1:27018:27017`, rồi đổi `MON
 
 Nếu chạy backend trong cùng Compose, dùng `mongodb://mongo:27017/sales_order?directConnection=true`.
 
+## Chạy frontend
+
+Trước tiên, khởi động MongoDB và backend theo hướng dẫn ở trên. Mở một Terminal
+khác tại thư mục gốc dự án, rồi chạy:
+
+```bash
+cd frontend
+python3 -m http.server 5173
+```
+
+Mở <http://localhost:5173> trên trình duyệt. Frontend mặc định kết nối đến API
+tại `http://localhost:3000/api`. Đăng ký tài khoản hoặc đăng nhập để sử dụng.
+Giữ Terminal đang chạy server frontend mở trong lúc sử dụng; nhấn `Ctrl+C` để
+dừng server.
+
 ## API theo user story
 
 Mọi đường dẫn dưới đây có tiền tố `/api`.
