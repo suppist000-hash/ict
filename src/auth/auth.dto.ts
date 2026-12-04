@@ -1,7 +1,9 @@
+import { Transform } from 'class-transformer';
 import { IsEmail, IsString, MinLength } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 export class RegisterDto {
   @ApiProperty({ example: 'owner@example.com', format: 'email' })
+  @Transform(({ value }) => typeof value === 'string' ? value.trim().toLowerCase() : value)
   @IsEmail()
   email!: string;
   @IsString()
@@ -15,6 +17,7 @@ export class RegisterDto {
 }
 export class LoginDto {
   @ApiProperty({ example: 'owner@example.com', format: 'email' })
+  @Transform(({ value }) => typeof value === 'string' ? value.trim().toLowerCase() : value)
   @IsEmail()
   email!: string;
   @ApiProperty({ example: 'secret123', format: 'password' })

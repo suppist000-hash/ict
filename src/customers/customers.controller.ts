@@ -21,7 +21,7 @@ export class CustomersController {
   constructor(private readonly customersService: CustomersService) {}
   @Get()
   findAll(@Query() query: CustomerQueryDto) {
-    return this.customersService.findAll(query.search);
+    return this.customersService.findAll(query);
   }
   @Get(':id')
   findOne(@Param('id') id: string) {

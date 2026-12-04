@@ -32,19 +32,51 @@ npm run start:dev
 Đổi `JWT_SECRET` trong `.env` thành một chuỗi bí mật riêng.
 
 - `PORT=3000`: cổng HTTP của backend. API: `http://localhost:3000/api`.
-- `27017`: cổng MongoDB, được Docker ánh xạ ra máy để backend và MongoDB Compass kết nối.
-- `MONGO_URI=mongodb://127.0.0.1:27017/sales_order?directConnection=true` kết nối database `sales_order`.
+- `27018`: cổng MongoDB Docker được ánh xạ ra máy để backend và MongoDB Compass kết nối.
+- `MONGO_URI=mongodb://127.0.0.1:27018/sales_order?directConnection=true` kết nối database `sales_order`.
 
 Compose chạy MongoDB dưới dạng replica set một nút để hỗ trợ giao dịch. Chạy lại
 `docker compose up -d --wait` sau khi cập nhật code. MongoDB dùng volume
 `mongo_data` để giữ dữ liệu sau khi dừng container. Bản local này không cấu hình
 tài khoản database. Mật khẩu đăng nhập ứng dụng được hash và salt riêng trong collection user.
 
+### Kết nối bằng MongoDB Compass
+
+1. Mở MongoDB Compass, chọn **New Connection**.
+2. Nhập URI sau vào ô **URI**:
+
+   ```text
+   mongodb://127.0.0.1:27018/?directConnection=true
+   ```
+
+3. Chọn **Connect** hoặc **Save & Connect**.
+4. Mở database `sales_order` trong danh sách database.
+
+MongoDB local không bật xác thực, nên không cần nhập username hoặc password.
+Giữ `directConnection=true`: replica set trong Docker quảng bá cổng nội bộ
+`27017`, còn Compass kết nối từ máy qua cổng `27018`.
+
 Kiểm tra database: `docker compose ps`. Xem log database: `docker compose logs -f mongo`.
-Dừng MongoDB: `docker compose down` (giữ dữ liệu). Nếu máy đã có MongoDB chiếm
-cổng `27017`, đổi mapping thành `127.0.0.1:27018:27017`, rồi đổi `MONGO_URI` dùng cổng `27018`.
+Dừng MongoDB: `docker compose down` (giữ dữ liệu). Docker mặc định dùng cổng host
+`27018` để tách khỏi MongoDB cài trực tiếp trên máy; nếu đổi `MONGO_PORT` trong
+`.env`, hãy đổi cổng tương ứng trong `MONGO_URI`. Cổng bên trong container vẫn là `27017`.
 
 Nếu chạy backend trong cùng Compose, dùng `mongodb://mongo:27017/sales_order?directConnection=true`.
+
+## Chạy frontend
+
+Trước tiên, khởi động MongoDB và backend theo hướng dẫn ở trên. Mở một Terminal
+khác tại thư mục gốc dự án, rồi chạy:
+
+```bash
+cd frontend
+python3 -m http.server 5173
+```
+
+Mở <http://localhost:5173> trên trình duyệt. Frontend mặc định kết nối đến API
+tại `http://localhost:3000/api`. Đăng ký tài khoản hoặc đăng nhập để sử dụng.
+Giữ Terminal đang chạy server frontend mở trong lúc sử dụng; nhấn `Ctrl+C` để
+dừng server.
 
 ## API theo user story
 
@@ -53,11 +85,11 @@ Mọi đường dẫn dưới đây có tiền tố `/api`.
 | User story | API và hành vi |
 | --- | --- |
 | US-01 | `POST /auth/login` trả JWT và role. `GET /auth/me` đọc role hiện tại. `POST /auth/logout` hủy phiên hiện tại. Đăng nhập lại nếu đang dùng JWT phát hành trước bản cập nhật. |
-| US-02, US-04 | Owner tạo và sửa sản phẩm qua `POST /products` và `PATCH /products/:id`. Tạo sản phẩm cần tên, danh mục hiện có, giá và SKU duy nhất. `DELETE /products/:id` ngừng bán và giữ lịch sử. |
+| US-02, US-04 | Owner tạo và sửa sản phẩm qua `POST /products` và `PATCH /products/:id`. Tạo sản phẩm cần tên, danh mục hiện có, giá và SKU duy nhất. `DELETE /products/:id` ngừng bán và giữ lịch sử; `PATCH /products/:id/activate` khôi phục sản phẩm. |
 | US-03, cảnh báo tồn kho | `GET /products?search=key&category=Accessories&status=Low`. Tìm theo tên/SKU, kết hợp các bộ lọc. Kết quả có giá, tồn kho, `status` và `lowStockAlert`. Hết hàng là `Out`, hàng còn và bằng hoặc dưới ngưỡng là `Low`, còn lại là `Current`. Mặc định chỉ hiện sản phẩm đang bán. Dùng `active=false` để xem sản phẩm đã ngừng bán. |
 | US-05, US-06 | `POST /products/:id/stock/receive` nhận `quantity` nguyên dương. Owner dùng `POST /products/:id/stock/adjust` với `quantity` có dấu và `reason` bắt buộc. |
-| US-08, US-09 | `POST /customers` và `PATCH /customers/:id` lưu khách. Tên và điện thoại bắt buộc khi tạo. Số trùng trả `warnings[].code=DUPLICATE_PHONE` trong phản hồi thành công. UI có thể gọi `GET /customers?search=090` khi người dùng nhập và hiện nút thêm khách nếu API trả `[]`. |
-| US-10 | Owner xem `GET /orders/customer/:id` để lấy ngày, dòng hàng, tổng tiền theo thứ tự mới nhất. |
+| US-08, US-09 | `GET /customers?search=an&page=1&limit=20` tìm theo tên, điện thoại hoặc email và trả `items`, `total`, `page`, `limit`, `totalPages`. `POST /customers` và `PATCH /customers/:id` lưu khách. Tên và điện thoại bắt buộc; email có thể để trống. Số điện thoại trùng trả `warnings[].code=DUPLICATE_PHONE`. `DELETE /customers/:id` ngừng hoạt động nhưng giữ liên kết đơn; khôi phục bằng `PATCH /customers/:id` với `{"active":true}`. |
+| US-10 | Owner xem `GET /orders/customer/:id` để lấy lịch sử đơn có khách hàng. API hiện có chưa liệt kê toàn bộ đơn hoặc đơn khách vãng lai. |
 | US-11, trừ tồn kho | `POST /orders` hỗ trợ khách vãng lai và tự tính thành tiền, tổng tiền, mã đơn. Nếu số lượng vượt tồn kho, phản hồi 409 kèm `availableQuantity`. Lưu đơn, trừ kho và ghi biến động cùng commit hoặc rollback. |
 | US-20 | `GET /categories` cấp danh sách cho form và bộ lọc. Owner tạo, đổi tên, xóa qua `POST /categories`, `PATCH /categories/:id`, `DELETE /categories/:id`. Tên duy nhất không phân biệt hoa thường. Danh mục có sản phẩm không thể xóa. |
 | US-22 | Owner xem `GET /products/:id/stock/movements?from=2026-11-01&to=2026-11-30`. Kết quả mới nhất trước, có ngày, số lượng có dấu, loại, lý do và ID người thao tác. Ngày không kèm giờ dùng UTC, bao gồm cả ngày kết thúc. |

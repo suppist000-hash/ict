@@ -8,6 +8,11 @@ import { appValidationPipe } from './common/validation/validation';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+  app.enableCors({
+    origin: [/^http:\/\/(localhost|127\.0\.0\.1):5173$/],
+    methods: ['GET', 'HEAD', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
+  });
   app.setGlobalPrefix('api');
   app.useGlobalPipes(appValidationPipe);
   const swaggerConfig = new DocumentBuilder()
@@ -18,7 +23,7 @@ async function bootstrap() {
     .build();
   const document = SwaggerModule.createDocument(app, swaggerConfig);
   SwaggerModule.setup('api/docs', app, document);
-  await app.listen(process.env.PORT || 3000);
+  await app.listen(process.env.PORT || 3000, '0.0.0.0');
   Logger.log(`API is running at ${await app.getUrl()}/api`, 'Bootstrap');
   Logger.log(`Swagger UI is running at ${await app.getUrl()}/api/docs`, 'Bootstrap');
 }
