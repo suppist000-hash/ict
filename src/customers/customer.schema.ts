@@ -9,6 +9,8 @@ export class Customer {
   email?: string;
   @Prop()
   address?: string;
+  @Prop({ required: true, default: true })
+  active!: boolean;
 }
 export const CustomerSchema = SchemaFactory.createForClass(Customer);
 CustomerSchema.index({ email: 1 }, { name: 'customer_email_optional', unique: true, sparse: true });

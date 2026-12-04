@@ -30,6 +30,10 @@ Sau khi đổi địa chỉ, tải lại trang. Nếu API không truy cập đư
 
 ## Giới hạn theo API hiện có
 
-- API đơn hàng hiện chỉ cung cấp lịch sử theo khách hàng, chưa có endpoint liệt kê toàn bộ đơn. Giao diện ghép lịch sử của các khách để tạo danh sách tổng.
-- Schema đơn hàng chưa có trạng thái, thuế hoặc giảm giá. Giao diện hiển thị trạng thái “Đã tạo”; thuế/giảm giá được để là chưa hỗ trợ.
+- Lịch sử đơn hiện được tải từ API theo từng khách hàng (`GET /orders/customer/:id`, chỉ Owner). Danh sách và tìm kiếm trong giao diện áp dụng trên các đơn đã tải. API hiện có chưa liệt kê toàn bộ đơn hoặc đơn khách vãng lai.
+- API hiện có chưa hỗ trợ sửa hoặc hủy đơn; giao diện chỉ xem chi tiết và tạo đơn.
+- Danh sách khách hỗ trợ phân trang, tìm theo tên/số điện thoại/email và ngừng/khôi phục khách qua các API Customers hiện có; lịch sử đơn vẫn được giữ.
 - Khách mới tháng này được tính từ `createdAt` nếu database trả về trường đó.
+- Số lượng tồn được thay đổi qua nút **Kho** trên từng sản phẩm: Staff và Owner có thể ghi nhận nhập hàng; Owner có thể điều chỉnh tăng/giảm với lý do và xem lịch sử biến động. Form sửa sản phẩm chỉ cập nhật thông tin sản phẩm, không sửa trực tiếp tồn kho.
+- Owner có thể tạo tài khoản nhân viên bằng nút **Tạo nhân viên** trên thanh trên cùng. Hiện API chưa có danh sách nhân viên để hiển thị.
+- Trang sản phẩm cho Owner quản lý danh mục, lọc còn hàng/sắp hết/hết hàng, xem sản phẩm đã ngừng bán và khôi phục sản phẩm. Staff chỉ xem sản phẩm đang kinh doanh và nhập kho; Owner có thể điều chỉnh kho kèm lý do và xem lịch sử biến động.

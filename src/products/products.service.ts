@@ -88,4 +88,10 @@ export class ProductsService {
     if (!product) throw new NotFoundException('Product not found');
     return productView(product);
   }
+
+  async activate(id: string) {
+    const product = await this.products.findByIdAndUpdate(mongoId(id), { $set: { active: true } }, { new: true }).lean();
+    if (!product) throw new NotFoundException('Product not found');
+    return productView(product);
+  }
 }
