@@ -65,14 +65,17 @@ export class CustomersService implements OnModuleInit {
     }
   }
 
-  async findOne(id: string) {
-    const customer = await this.customers.findById(mongoId(id)).lean();
+  async findOne(id: string, includeInactive = false) {
+    const customer = await this.customers.findOne({
+      _id: mongoId(id), ...(includeInactive ? {} : { active: { $ne: false } }),
+    }).lean();
     if (!customer) throw new NotFoundException('Customer not found');
     return customer;
   }
 
   async update(id: string, dto: UpdateCustomerDto) {
     try {
+      const customer = await this.customers.findOneAndUpdate({ _id: mongoId(id), active: { $ne: false } }, { $set: dto }, {
       const changes = { ...dto };
       const update: Record<string, unknown> = { $set: changes };
       if (dto.email === null) {

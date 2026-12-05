@@ -9,6 +9,12 @@ export class User {
   role!: 'Owner' | 'Staff';
   @Prop({ type: Boolean, unique: true, sparse: true, select: false })
   initialOwner?: boolean;
+  @Prop({ default: true })
+  active!: boolean;
+  @Prop({ default: false })
+  mustChangePassword!: boolean;
+  @Prop({ default: 0, select: false })
+  credentialVersion!: number;
   @Prop({ required: true, select: false })
   passwordHash!: string;
   @Prop({ required: true, select: false })

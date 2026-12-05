@@ -1,0 +1,162 @@
+{
+  "info": {
+    "name": "ICT – Sales, stock and customer history",
+    "description": "Runs on an isolated class project database. Supply baseUrl, staffToken, ownerToken, productId and customerId from dedicated test fixtures. This collection creates a sale and changes stock.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:3000"
+    },
+    {
+      "key": "staffToken",
+      "value": ""
+    },
+    {
+      "key": "ownerToken",
+      "value": ""
+    },
+    {
+      "key": "productId",
+      "value": ""
+    },
+    {
+      "key": "customerId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Read stock before checkout",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{staffToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/products/{{productId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Product has stock', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().quantity).to.be.at.least(2); });",
+              "pm.collectionVariables.set('stockBefore', pm.response.json().quantity);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create a paid order",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{staffToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/orders",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"customerId\": \"{{customerId}}\",\n  \"paymentMethod\": \"cash\",\n  \"items\": [\n    {\n      \"productId\": \"{{productId}}\",\n      \"quantity\": 2\n    }\n  ]\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const order = pm.response.json();",
+              "pm.test('Completed order with payment and correct total', () => { pm.response.to.have.status(201); pm.expect(order.paymentMethod).to.eql('cash'); pm.expect(order.status).to.eql('COMPLETED'); pm.expect(order.total).to.eql(order.items[0].lineTotal); });",
+              "pm.collectionVariables.set('saleNumber', order.orderNumber);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify stock was deducted",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{staffToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/products/{{productId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Stock decreased by two', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().quantity).to.eql(Number(pm.collectionVariables.get('stockBefore')) - 2); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read customer purchase history",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{ownerToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/orders/customer/{{customerId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Newest history entry is this sale', () => { pm.response.to.have.status(200); const sale = pm.response.json()[0]; pm.expect(sale.orderNumber).to.eql(pm.collectionVariables.get('saleNumber')); pm.expect(sale.items[0].quantity).to.eql(2); pm.expect(sale.paymentMethod).to.eql('cash'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read stock movement history",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{ownerToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/products/{{productId}}/stock/movements"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Sale movement is recorded with date and actor', () => { pm.response.to.have.status(200); const movement = pm.response.json().find(row => row.orderNumber === pm.collectionVariables.get('saleNumber')); pm.expect(movement.type).to.eql('sale'); pm.expect(movement.quantity).to.eql(-2); pm.expect(movement.date).to.be.a('string'); pm.expect(movement.userId).to.be.a('string'); });"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

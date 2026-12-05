@@ -48,6 +48,10 @@ export class CustomerQueryDto {
   @IsString()
   @MaxLength(120)
   search?: string;
+  @ApiPropertyOptional({ enum: ['true', 'false'], description: 'Only Owner can list inactive customers' })
+  @IsOptional()
+  @IsIn(['true', 'false'])
+  active?: 'true' | 'false';
 
   @ApiPropertyOptional({ minimum: 1, default: 1 })
   @IsOptional()

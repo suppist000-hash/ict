@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   Param,
   Patch,
@@ -9,7 +10,8 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { JwtGuard } from '../auth/jwt.guard';
+import { AuthenticatedUser, CurrentUser, JwtGuard } from '../auth/jwt.guard';
+import { OwnerOnly } from '../auth/owner.guard';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CustomerDto, CustomerQueryDto, UpdateCustomerDto } from './customer.dto';
 import { CustomersService } from './customers.service';
@@ -24,8 +26,8 @@ export class CustomersController {
     return this.customersService.findAll(query);
   }
   @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.customersService.findOne(id);
+  findOne(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.customersService.findOne(id, user.role === 'Owner');
   }
   @Post()
   create(@Body() dto: CustomerDto) {
@@ -36,6 +38,7 @@ export class CustomersController {
     return this.customersService.update(id, dto);
   }
   @Delete(':id')
+  @OwnerOnly()
   remove(@Param('id') id: string) {
     return this.customersService.remove(id);
   }

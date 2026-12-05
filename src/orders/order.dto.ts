@@ -1,5 +1,7 @@
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsIn } from 'class-validator';
+import { PaymentMethod, paymentMethods } from './payment';
 import {
   IsArray,
   ArrayNotEmpty,
@@ -23,6 +25,10 @@ export class ItemDto {
   quantity!: number;
 }
 export class OrderDto {
+  @ApiProperty({ enum: paymentMethods, example: 'cash' })
+  @IsIn(paymentMethods)
+  paymentMethod!: PaymentMethod;
+
   @ApiPropertyOptional({ type: String, example: '507f191e810c19729de860ea', nullable: true, description: 'Omit or set null for a walk-in customer' })
   @IsOptional()
   @IsMongoId()

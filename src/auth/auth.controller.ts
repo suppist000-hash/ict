@@ -1,9 +1,9 @@
-import { Body, Controller, Get, HttpCode, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Header, HttpCode, Param, Post, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { AuthenticatedUser, CurrentUser, JwtGuard } from './jwt.guard';
+import { AllowTemporaryPassword, AuthenticatedUser, CurrentUser, JwtGuard } from './jwt.guard';
 import { OwnerOnly } from './owner.guard';
 import { AuthService } from './auth.service';
-import { LoginDto, RegisterDto } from './auth.dto';
+import { ChangePasswordDto, CreateStaffDto, LoginDto, RegisterDto, ResetStaffPasswordDto } from './auth.dto';
 @ApiTags('Auth')
 @Controller('auth')
 export class AuthController {
@@ -14,6 +14,7 @@ export class AuthController {
     return this.authService.register(dto);
   }
   @Post('login')
+  @Header('Cache-Control', 'no-store')
   login(@Body() dto: LoginDto) {
     return this.authService.login(dto);
   }
@@ -21,16 +22,49 @@ export class AuthController {
   @ApiBearerAuth()
   @OwnerOnly()
   @UseGuards(JwtGuard)
-  createStaff(@Body() dto: RegisterDto) {
+  createStaff(@Body() dto: CreateStaffDto) {
     return this.authService.createStaff(dto);
   }
+  @Get('staff')
+  @ApiBearerAuth()
+  @OwnerOnly()
+  @UseGuards(JwtGuard)
+  staff() {
+    return this.authService.listStaff();
+  }
+  @Delete('staff/:id')
+  @HttpCode(204)
+  @ApiBearerAuth()
+  @OwnerOnly()
+  @UseGuards(JwtGuard)
+  deactivateStaff(@Param('id') id: string) {
+    return this.authService.deactivateStaff(id);
+  }
+  @Post('staff/:id/reset-password')
+  @HttpCode(204)
+  @ApiBearerAuth()
+  @OwnerOnly()
+  @UseGuards(JwtGuard)
+  resetStaff(@Param('id') id: string, @Body() dto: ResetStaffPasswordDto) {
+    return this.authService.resetStaffPassword(id, dto.temporaryPassword);
+  }
+  @Post('change-password')
+  @HttpCode(204)
+  @ApiBearerAuth()
+  @UseGuards(JwtGuard)
+  @AllowTemporaryPassword()
+  changePassword(@CurrentUser() user: AuthenticatedUser, @Body() dto: ChangePasswordDto) {
+    return this.authService.changePassword(user.sub, dto);
+  }
   @Get('me')
+  @AllowTemporaryPassword()
   @ApiBearerAuth()
   @UseGuards(JwtGuard)
   me(@CurrentUser() user: AuthenticatedUser) {
-    return { id: user.sub, role: user.role };
+    return { id: user.sub, role: user.role, mustChangePassword: user.mustChangePassword };
   }
   @Post('logout')
+  @AllowTemporaryPassword()
   @HttpCode(204)
   @ApiBearerAuth()
   @UseGuards(JwtGuard)

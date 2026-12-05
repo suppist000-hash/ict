@@ -1,0 +1,65 @@
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+:root { color-scheme: light; font: 16px/1.5 system-ui, sans-serif; color: #173332; background: #eef4f2; }
+body { margin: 0; min-width: 270px; }
+button, input, select { font: inherit; min-height: 2.65rem; border-radius: .35rem; padding: .4rem .7rem; }
+button { cursor: pointer; border: 1px solid #427e75; background: #e0f0e9; color: #123b34; }
+button.primary, button[aria-current="page"] { background: #176057; color: white; }
+button:disabled { cursor: default; opacity: .55; }
+input, select { width: 100%; border: 1px solid #6a8680; background: white; color: #172f2f; }
+a { color: #176057; }
+:focus-visible { outline: 3px solid #1679af; outline-offset: 2px; }
+h1, h2, h3, p { margin-top: 0; }
+h1 { font-size: clamp(1.25rem, 3vw, 2rem); margin-bottom: 0; }
+h2 { font-size: 1.55rem; }
+h3 { font-size: 1.1rem; }
+.wrap { width: min(75rem, calc(100% - 2rem)); margin: auto; }
+.banner { background: #153733; color: white; padding-block: 1.1rem; }
+.brand { color: #aee0d1; font-weight: 800; letter-spacing: .16em; margin-bottom: .1rem; }
+.banner-inner, #session, nav, .controls, .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
+.banner-inner { justify-content: space-between; }
+nav { margin: 1rem 0; }
+#message { min-height: 1.4rem; margin: .65rem 0; font-weight: 650; }
+#message.error { color: #a02d26; }
+main { padding-bottom: 2rem; }
+.panel { background: white; border: 1px solid #dae5e1; border-radius: .65rem; padding: clamp(.75rem, 3vw, 1.4rem); margin-bottom: 1rem; }
+.login { max-width: 34rem; margin: 1rem auto; }
+form.controls { align-items: end; margin-bottom: .85rem; }
+label { display: grid; gap: .25rem; min-width: min(10rem, 100%); font-weight: 600; }
+form.controls label { flex: 1 1 10rem; }
+.login label { min-width: 100%; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 1rem; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: .75rem; margin-bottom: 1rem; }
+.kpi { border: 1px solid #cdded9; background: #f8fbfa; border-radius: .5rem; padding: .9rem; }
+.kpi strong { display: block; font-size: 1.65rem; color: #164e44; overflow-wrap: anywhere; }
+.table-scroll { width: 100%; overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; text-align: left; }
+td, th { padding: .55rem .65rem; border-bottom: 1px solid #dbe6e2; overflow-wrap: anywhere; }
+th { background: #f0f6f4; }
+tr.low { background: #fff2ce; }
+ul { padding-left: 1.15rem; }
+.search-results { display: grid; gap: .4rem; padding: .4rem 0; }
+.chart { position: relative; }
+.chart canvas { display: block; width: 100%; height: auto; }
+.chart-labels { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; font-size: .78rem; }
+.dot { position: absolute; transform: translate(-50%, -50%); min-height: 0; width: .9rem; height: .9rem; padding: 0; border-radius: 50%; border: 2px solid white; background: #146058; }
+.dot:focus-visible, .dot:hover { outline: 3px solid #1568a0; }
+.tooltip { min-height: 1.5em; color: #105548; font-weight: 650; }
+.donut { margin: 0 auto 1rem; width: min(11rem, 100%); aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; background: #dce9e5; }
+.donut span { display: grid; place-items: center; width: 65%; height: 65%; border-radius: 50%; background: white; overflow-wrap: anywhere; text-align: center; font-weight: 700; }
+.swatch { display: inline-block; width: .85em; height: .85em; margin-right: .45em; border-radius: .15em; }
+.muted { color: #486763; }
+.invoice { max-width: 50rem; margin: auto; }
+.invoice table { table-layout: fixed; }
+.invoice th:first-child { width: 38%; }
+#print-area.receipt { width: 72mm; max-width: 100%; font-size: 9pt; }
+@media (max-width: 560px) { .wrap { width: calc(100% - 1rem); } th, td { padding: .38rem; } }
+@media print {
+  body > :not(#print-area) { display: none !important; }
+  #print-area[hidden] { display: none !important; }
+  #print-area { color: black; background: white; font-size: 11pt; margin: auto; }
+  #print-area .invoice { max-width: 100%; }
+  #print-area.receipt { font-size: 9pt; }
+  #print-area th, #print-area td { padding: 2mm 1mm; }
+  #print-area tr { break-inside: avoid; }
+}

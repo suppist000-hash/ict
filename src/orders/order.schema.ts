@@ -1,4 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
+import { PaymentMethod, paymentMethods } from './payment';
 
 @Schema({ _id: false })
 export class OrderLine {
@@ -20,6 +21,10 @@ export class OrderLine {
 export class Order {
   @Prop({ type: String, default: null })
   customerId!: string | null;
+  @Prop()
+  customerName?: string;
+  @Prop({ type: String, enum: paymentMethods, required: true })
+  paymentMethod?: PaymentMethod;
   @Prop({ type: [SchemaFactory.createForClass(OrderLine)], required: true })
   items!: OrderLine[];
   @Prop({ required: true })
@@ -30,6 +35,8 @@ export class Order {
   orderNumber!: string;
   @Prop({ required: true })
   createdBy!: string;
+  createdAt!: Date;
 }
 export const OrderSchema = SchemaFactory.createForClass(Order);
 OrderSchema.index({ customerId: 1, createdAt: -1, _id: -1 });
+OrderSchema.index({ status: 1, createdAt: -1, _id: -1 });
