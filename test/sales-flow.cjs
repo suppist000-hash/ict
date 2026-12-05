@@ -58,13 +58,29 @@ async function run() {
       method: 'POST', body: { email: account.email, password: account.password },
     })).accessToken;
     const owner = await login(ownerAccount);
+    const claims = JSON.parse(Buffer.from(owner.split('.')[1], 'base64url').toString('utf8'));
+    assert.ok(!('email' in claims) && !('password' in claims));
     const ownerProfile = await expect(200, '/auth/me', { token: owner });
     assert.equal(ownerProfile.role, 'Owner');
     const post = (status, path, token, body) => expect(status, path, { method: 'POST', token, body });
-    await post(201, '/auth/staff', owner, staffAccount);
+    const staffRecord = await post(201, '/auth/staff', owner, staffAccount);
+    for (const key of ['password', 'passwordHash', 'passwordSalt']) assert.ok(!(key in staffRecord));
+    const temporaryToken = await login(staffAccount);
+    const temporaryProfile = await expect(200, '/auth/me', { token: temporaryToken });
+    assert.equal(temporaryProfile.mustChangePassword, true);
+    await expect(403, '/products', { token: temporaryToken });
+    await post(400, '/auth/change-password', temporaryToken, { newPassword: 'changed-password' });
+    await post(400, '/auth/change-password', temporaryToken, { currentPassword: staffAccount.password, newPassword: 'short' });
+    await post(401, '/auth/change-password', temporaryToken, { currentPassword: 'incorrect', newPassword: 'changed-password' });
+    await post(204, '/auth/change-password', temporaryToken, { currentPassword: staffAccount.password, newPassword: 'changed-password' });
+    await expect(401, '/auth/me', { token: temporaryToken });
+    await post(401, '/auth/login', undefined, { email: staffAccount.email, password: staffAccount.password });
+    staffAccount.password = 'changed-password';
     const staff = await login(staffAccount);
     const staffProfile = await expect(200, '/auth/me', { token: staff });
     assert.equal(staffProfile.role, 'Staff');
+    await expect(403, '/auth/staff', { token: staff });
+    await post(403, '/auth/staff/' + staffRecord._id + '/reset-password', staff, { temporaryPassword: 'bad-attempt' });
     assert.ok((await expect(200, '/categories', { token: staff })).some(c => c.name === 'Imported'));
     await post(403, '/categories', staff, { name: 'Hardware' });
     const category = await post(201, '/categories', owner, { name: 'Hardware' });
@@ -112,8 +128,10 @@ async function run() {
     assert.equal((await expect(200, '/customers?search=090', { token: staff })).length, 2);
     assert.deepEqual(await expect(200, '/customers?search=nonexistent', { token: staff }), []);
 
-    await post(400, '/orders', staff, { items: [] });
-    const rejected = await post(409, '/orders', staff, { items: [
+    await post(400, '/orders', staff, { paymentMethod: 'cash', items: [] });
+    await post(400, '/orders', staff, { items: [{ productId: id, quantity: 1 }] });
+    await post(400, '/orders', staff, { paymentMethod: 'invalid', items: [{ productId: id, quantity: 1 }] });
+    const rejected = await post(409, '/orders', staff, { paymentMethod: 'cash', items: [
       { productId: id, quantity: 1 }, { productId: legacyProduct.toString(), quantity: 2 },
     ] });
     assert.equal(rejected.availableQuantity, 1);
@@ -125,7 +143,7 @@ async function run() {
     const { OrdersService } = require('../dist/orders/orders.service');
     await db.command({ collMod: 'orders', validator: { $jsonSchema: { required: ['testOnlyRequiredField'] } } });
     try {
-      await assert.rejects(app.get(OrdersService).create({ items: [{ productId: id, quantity: 1 }] }, staffProfile.id), { code: 121 });
+      await assert.rejects(app.get(OrdersService).create({ paymentMethod: 'cash', items: [{ productId: id, quantity: 1 }] }, staffProfile.id), { code: 121 });
       assert.equal(await db.collection('orders').countDocuments(), 0);
       assert.equal((await expect(200, '/products/' + id, { token: staff })).quantity, 5);
       assert.equal(await db.collection('stockmovements').countDocuments({ type: 'sale' }), 0);
@@ -133,10 +151,10 @@ async function run() {
       await db.command({ collMod: 'orders', validator: {} });
     }
 
-    const order = await post(201, '/orders', staff, { customerId: customer._id, items: [{ productId: id, quantity: 2 }] });
+    const order = await post(201, '/orders', staff, { paymentMethod: 'card', customerId: customer._id, items: [{ productId: id, quantity: 2 }] });
     assert.equal(order.total, 39.98);
     assert.equal(order.items[0].lineTotal, 39.98);
-    const checkout = { method: 'POST', token: staff, body: { items: [
+    const checkout = { method: 'POST', token: staff, body: { paymentMethod: 'cash', items: [
       { productId: id, quantity: 1 }, { productId: id, quantity: 1 },
     ] } };
     const concurrent = await Promise.all([request('/orders', checkout), request('/orders', checkout)]);
@@ -146,7 +164,7 @@ async function run() {
     assert.notEqual(walkIn.orderNumber, order.orderNumber);
     assert.equal((await expect(200, '/products/' + id, { token: staff })).quantity, 1);
     const latest = await post(201, '/orders', staff, {
-      customerId: customer._id, items: [{ productId: legacyProduct.toString(), quantity: 1 }],
+      paymentMethod: 'bank_transfer', customerId: customer._id, items: [{ productId: legacyProduct.toString(), quantity: 1 }],
     });
     const out = await expect(200, '/products?status=Out', { token: staff });
     assert.ok(out.some(product => product._id === legacyProduct.toString() && product.status === 'Out'));
@@ -160,13 +178,106 @@ async function run() {
     const emptyCategory = await post(201, '/categories', owner, { name: 'Empty' });
     await expect(204, '/categories/' + emptyCategory._id, { method: 'DELETE', token: owner });
     await expect(200, '/products/' + id, { method: 'DELETE', token: owner });
-    await post(409, '/orders', staff, { items: [{ productId: id, quantity: 1 }] });
+    await post(409, '/orders', staff, { paymentMethod: 'cash', items: [{ productId: id, quantity: 1 }] });
     await expect(403, '/orders/customer/' + customer._id, { token: staff });
     const history = await expect(200, '/orders/customer/' + customer._id, { token: owner });
     assert.deepEqual(history.map(entry => entry.orderNumber), [latest.orderNumber, order.orderNumber]);
     assert.equal(history[1].items[0].name, 'Renamed keyboard [XL]');
     assert.equal(history[1].total, 39.98);
     assert.ok(history.every(entry => entry.createdAt));
+
+    const list = await expect(200, '/orders?limit=1&page=2', { token: staff });
+    assert.equal(list.total, 3);
+    assert.equal(list.items[0]._id, walkIn._id);
+    const found = await expect(200, '/orders?number=' + order.orderNumber + '&customer=Customer%20One', { token: staff });
+    assert.deepEqual(found.items.map(row => row.paymentMethod), ['card']);
+    const invoice = await expect(200, '/orders/' + order._id + '/invoice', { token: staff });
+    assert.equal(invoice.paymentMethod, 'card');
+    assert.equal(invoice.total, order.total);
+    assert.ok(invoice.storeName && invoice.orderNumber && invoice.createdAt && invoice.items[0].name);
+    assert.ok(!('customerId' in invoice) && !('createdBy' in invoice));
+    await expect(400, '/orders?page=0', { token: staff });
+
+    await expect(403, '/customers/' + customer._id, { method: 'DELETE', token: staff });
+    await expect(200, '/customers/' + customer._id, { method: 'DELETE', token: owner });
+    assert.deepEqual(await expect(200, '/customers?search=Customer%20One', { token: staff }), []);
+    assert.equal((await expect(200, '/customers?active=false', { token: owner }))[0]._id, customer._id);
+    assert.equal((await expect(200, '/orders/customer/' + customer._id, { token: owner })).length, 2);
+    assert.equal((await expect(200, '/orders/' + order._id, { token: staff })).customerName, 'Customer One');
+    await post(409, '/orders', staff, { paymentMethod: 'cash', customerId: customer._id,
+      items: [{ productId: id, quantity: 1 }] });
+
+    const today = (await expect(200, '/reports/dashboard', { token: owner })).date;
+    const staffKpis = await expect(200, '/reports/dashboard', { token: staff });
+    assert.ok(!('todaySales' in staffKpis) && !('totalRevenue' in staffKpis));
+    assert.equal(staffKpis.totalProducts, 1);
+    const trend = await expect(200, '/reports/sales-trend', { token: owner });
+    assert.equal(trend.points.length, 7);
+    assert.equal(trend.points.at(-1).date, today);
+    assert.equal(trend.points.at(-1).amount, 82.96);
+    assert.ok(trend.points.slice(0, 6).every(point => point.amount === 0));
+    await expect(403, '/reports/sales-trend', { token: staff });
+    await expect(403, '/reports/stock-by-category', { token: staff });
+    await expect(401, '/reports/dashboard');
+    const stockReport = await expect(200, '/reports/stock-by-category', { token: owner });
+    assert.equal(stockReport.totalStock, 0);
+    assert.ok(stockReport.categories.every(group => group.share === 0));
+    const range = 'from=' + today + '&to=' + today;
+    for (const period of ['day', 'week', 'month']) {
+      const report = await expect(200, '/reports/revenue?' + range + '&period=' + period, { token: owner });
+      assert.equal(report.totalRevenue, 82.96);
+      assert.equal(report.totalOrders, 3);
+    }
+    await expect(403, '/reports/revenue?' + range, { token: staff });
+    await expect(403, '/reports/revenue.csv?' + range, { token: staff });
+    const csv = await fetch(url + '/api/reports/revenue.csv?' + range, { headers: { authorization: 'Bearer ' + owner } });
+    assert.equal(csv.status, 200);
+    const bytes = Buffer.from(await csv.arrayBuffer());
+    assert.equal(bytes.subarray(0, 3).toString('hex'), 'efbbbf');
+    assert.match(bytes.toString('utf8'), /Tổng,3,82\.96/);
+    await expect(400, '/reports/revenue?from=2026-02-30&to=2026-03-01', { token: owner });
+    for (const period of ['7d', '30d', 'custom&' + range]) {
+      const top = await expect(200, '/reports/top-products?period=' + period, { token: owner });
+      assert.equal(top.items[0].productId, id);
+      assert.equal(top.items[0].unitsSold, 4);
+      assert.equal(top.items[0].revenue, 79.96);
+    }
+    await expect(403, '/reports/top-products', { token: staff });
+    await expect(400, '/reports/top-products?period=custom', { token: owner });
+
+    const { dateBoundary } = require('../dist/common/local-date');
+    const localMidnight = dateBoundary('2001-01-01');
+    const outside = new Date(localMidnight.getTime() - 1);
+    const fixtureProducts = Array.from({ length: 7 }, (_, i) => ({
+      _id: new ObjectId(), name: 'Rank ' + i, price: 100, sku: 'RANK-' + i,
+      category: i < 3 ? 'Group A' : 'Group B', quantity: 2, lowStockThreshold: 2, active: true,
+    }));
+    await db.collection('products').insertMany(fixtureProducts);
+    const fixture = (product, quantity, createdAt, status = 'COMPLETED') => ({
+      _id: new ObjectId(), customerId: null, status, createdAt, total: 100 * quantity,
+      items: [{ productId: product._id, sku: product.sku, name: product.name, price: 100, quantity }],
+    });
+    await db.collection('orders').insertMany([
+      ...fixtureProducts.slice(0, 6).map((product, i) => fixture(product, i + 1, localMidnight)),
+      fixture(fixtureProducts[6], 90, outside),
+      fixture(fixtureProducts[6], 90, localMidnight, 'CANCELLED'),
+    ]);
+    const sampleRange = 'from=2001-01-01&to=2001-01-01';
+    const sampleReport = await expect(200, '/reports/revenue?period=week&' + sampleRange, { token: owner });
+    assert.deepEqual(sampleReport.rows, [{ date: '2001-01-01', orders: 6, revenue: 2100 }]);
+    const ranking = await expect(200, '/reports/top-products?period=custom&' + sampleRange, { token: owner });
+    assert.deepEqual(ranking.items.map(item => item.unitsSold), [6, 5, 4, 3, 2]);
+    assert.equal(ranking.items[0].revenue, 600);
+    const stockSplit = await expect(200, '/reports/stock-by-category', { token: owner });
+    assert.equal(stockSplit.totalStock, 14);
+    assert.equal(stockSplit.categories.reduce((sum, row) => sum + row.quantity, 0), 14);
+    assert.ok(Math.abs(stockSplit.categories.reduce((sum, row) => sum + row.share, 0) - 1) < 1e-12);
+    const historicalOrders = await expect(200, '/orders?' + sampleRange, { token: staff });
+    assert.equal(historicalOrders.total, 6);
+    assert.equal(historicalOrders.items[0].paymentMethod, null);
+    const legacyId = historicalOrders.items[0]._id;
+    const byLegacyNumber = await expect(200, '/orders?number=' + historicalOrders.items[0].orderNumber, { token: staff });
+    assert.equal(byLegacyNumber.items[0]._id, legacyId);
 
     const date = new Date().toISOString().slice(0, 10);
     const movements = await expect(200, stock + '/movements?from=' + date + '&to=' + date, { token: owner });
@@ -180,7 +291,23 @@ async function run() {
     await post(204, '/auth/logout', staff);
     await expect(401, '/auth/me', { token: staff });
     await expect(200, '/auth/me', { token: owner });
-    console.log('PASS: role and logout, catalogue, customers, stock movement, rollback and concurrent checkout');
+    const oldStaffToken = await login(staffAccount);
+    await post(204, '/auth/staff/' + staffRecord._id + '/reset-password', owner, { temporaryPassword: 'reset-password' });
+    await expect(401, '/auth/me', { token: oldStaffToken });
+    await post(401, '/auth/login', undefined, { email: staffAccount.email, password: staffAccount.password });
+    const resetToken = await login({ ...staffAccount, password: 'reset-password' });
+    await expect(403, '/orders', { token: resetToken });
+    await expect(204, '/auth/staff/' + staffRecord._id, { method: 'DELETE', token: owner });
+    await expect(401, '/auth/me', { token: resetToken });
+    await post(401, '/auth/login', undefined, { email: staffAccount.email, password: 'reset-password' });
+    const staffList = await expect(200, '/auth/staff', { token: owner });
+    assert.equal(staffList[0].active, false);
+    assert.ok(!('passwordHash' in staffList[0]) && !('passwordSalt' in staffList[0]));
+    await post(204, '/auth/change-password', owner, { currentPassword: ownerAccount.password, newPassword: 'owner-new-password' });
+    await expect(401, '/auth/me', { token: owner });
+    const newOwner = await login({ ...ownerAccount, password: 'owner-new-password' });
+    assert.equal((await expect(200, '/auth/me', { token: newOwner })).role, 'Owner');
+    console.log('PASS: accounts, catalogue, customers, invoice, payments, reports, rollback and concurrent checkout');
   } finally {
     if (app) await app.close();
     await db.dropDatabase();

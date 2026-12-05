@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { IsEmail, IsNotEmpty, IsOptional, IsString, MaxLength, ValidateIf } from 'class-validator';
+import { IsEmail, IsIn, IsNotEmpty, IsOptional, IsString, MaxLength, ValidateIf } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 
 function trim({ value }: { value: unknown }) {
@@ -42,4 +42,8 @@ export class CustomerQueryDto {
   @IsString()
   @MaxLength(120)
   search?: string;
+  @ApiPropertyOptional({ enum: ['true', 'false'], description: 'Only Owner can list inactive customers' })
+  @IsOptional()
+  @IsIn(['true', 'false'])
+  active?: 'true' | 'false';
 }

@@ -24,11 +24,13 @@ export class CustomersService implements OnModuleInit {
     }
   }
 
-  findAll(search?: string) {
+  findAll(search?: string, active = true) {
+    const filter = { active: active ? { $ne: false } : false };
     const term = search?.trim();
-    if (!term) return this.customers.find().sort({ name: 1, _id: 1 }).lean();
+    if (!term) return this.customers.find(filter).select('_id name phone active').sort({ name: 1, _id: 1 }).lean();
     const match = literalSearch(term);
-    return this.customers.find({ $or: [{ name: match }, { phone: match }] })
+    return this.customers.find({ ...filter, $or: [{ name: match }, { phone: match }] })
+      .select('_id name phone active')
       .sort({ name: 1, _id: 1 }).limit(50).lean();
   }
 
@@ -50,15 +52,17 @@ export class CustomersService implements OnModuleInit {
     }
   }
 
-  async findOne(id: string) {
-    const customer = await this.customers.findById(mongoId(id)).lean();
+  async findOne(id: string, includeInactive = false) {
+    const customer = await this.customers.findOne({
+      _id: mongoId(id), ...(includeInactive ? {} : { active: { $ne: false } }),
+    }).lean();
     if (!customer) throw new NotFoundException('Customer not found');
     return customer;
   }
 
   async update(id: string, dto: UpdateCustomerDto) {
     try {
-      const customer = await this.customers.findByIdAndUpdate(mongoId(id), { $set: dto }, {
+      const customer = await this.customers.findOneAndUpdate({ _id: mongoId(id), active: { $ne: false } }, { $set: dto }, {
         new: true, runValidators: true,
       }).lean();
       if (!customer) throw new NotFoundException('Customer not found');
@@ -70,7 +74,7 @@ export class CustomersService implements OnModuleInit {
   }
 
   async remove(id: string) {
-    const customer = await this.customers.findByIdAndDelete(mongoId(id));
+    const customer = await this.customers.findByIdAndUpdate(mongoId(id), { $set: { active: false } }, { new: true });
     if (!customer) throw new NotFoundException('Customer not found');
     return customer;
   }
