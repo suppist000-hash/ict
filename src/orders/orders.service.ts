@@ -49,13 +49,34 @@ export class OrdersService {
     const id = new Types.ObjectId();
     const orderNumber = orderNumberOf(id);
     const customerId = dto.customerId ? mongoId(dto.customerId) : null;
+  private view(order: Record<string, any>) {
+    return {
+      ...order,
+      status: order.status ?? 'COMPLETED',
+      orderNumber: order.orderNumber ?? `SO-${order._id.toString().toUpperCase()}`,
+      items: (order.items ?? []).map((item: OrderLine) => ({
+        ...item,
+        lineTotal: item.lineTotal ?? Math.round(item.price * item.quantity * 100) / 100,
+      })),
+    };
+  }
+
+  private groupItems(items: { productId: string; quantity: number }[]) {
     const quantities = new Map<string, number>();
-    for (const item of dto.items) {
+    for (const item of items) {
       const productId = mongoId(item.productId);
       const quantity = (quantities.get(productId) ?? 0) + item.quantity;
       if (!Number.isSafeInteger(quantity)) throw new BadRequestException('Order quantity is too large');
       quantities.set(productId, quantity);
     }
+    return quantities;
+  }
+
+  create(dto: OrderDto, userId: string) {
+    const id = new Types.ObjectId();
+    const orderNumber = `SO-${id.toHexString().toUpperCase()}`;
+    const customerId = dto.customerId ? mongoId(dto.customerId) : null;
+    const quantities = this.groupItems(dto.items);
 
     return this.orders.db.transaction(async session => {
       let customerName: string | undefined;
@@ -69,6 +90,8 @@ export class OrdersService {
           throw new ConflictException('Customer is inactive');
         }
         customerName = customer.name;
+      if (customerId && !await this.customers.exists({ _id: customerId, active: { $ne: false } }).session(session)) {
+        throw new NotFoundException('Customer not found or inactive');
       }
 
       const items: OrderLine[] = [];
@@ -85,6 +108,10 @@ export class OrdersService {
         items, total: totalCents / 100, createdBy: userId,
       }], { session });
       return detail(order);
+        _id: id, orderNumber, customerId, items, total: totalCents / 100, createdBy: userId,
+        status: 'COMPLETED',
+      }], { session });
+      return this.view(order.toObject());
     });
   }
 
@@ -140,5 +167,11 @@ export class OrdersService {
     if (!order) throw new NotFoundException('Order not found');
     const names = await this.customerNames([order]);
     return detail(order, order.customerName ?? names.get(order.customerId ?? '') ?? null);
+    const orders = await this.orders.find({
+      customerId,
+      $or: [{ status: 'COMPLETED' }, { status: { $exists: false } }],
+    }).sort({ createdAt: -1, _id: -1 }).lean();
+    return orders.map(order => this.view(order));
   }
+
 }

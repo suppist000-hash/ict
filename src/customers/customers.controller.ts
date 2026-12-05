@@ -22,9 +22,8 @@ import { CustomersService } from './customers.service';
 export class CustomersController {
   constructor(private readonly customersService: CustomersService) {}
   @Get()
-  findAll(@Query() query: CustomerQueryDto, @CurrentUser() user: AuthenticatedUser) {
-    if (query.active === 'false' && user.role !== 'Owner') throw new ForbiddenException();
-    return this.customersService.findAll(query.search, query.active !== 'false');
+  findAll(@Query() query: CustomerQueryDto) {
+    return this.customersService.findAll(query);
   }
   @Get(':id')
   findOne(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {

@@ -45,6 +45,12 @@ export class ProductsController {
   remove(@Param('id') id: string) {
     return this.productsService.remove(id);
   }
+  @Patch(':id/activate')
+  @OwnerOnly()
+  @ApiOperation({ summary: 'Reactivate a product' })
+  activate(@Param('id') id: string) {
+    return this.productsService.activate(id);
+  }
   @Post(':id/stock/receive')
   async receive(@Param('id') id: string, @Body() dto: ReceiveStockDto, @CurrentUser() user: AuthenticatedUser) {
     return productView((await this.stock.receive(id, dto.quantity, user.sub)).toObject());

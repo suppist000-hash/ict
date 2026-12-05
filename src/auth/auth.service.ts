@@ -61,9 +61,18 @@ export class AuthService implements OnModuleInit {
   }
   async login(dto: LoginDto) {
     this.logger.log('Processing login');
-    const user = await this.users.findOne({ email: dto.email, active: { $ne: false } })
-      .select('+passwordHash +passwordSalt +credentialVersion');
-    if (!await this.matches(dto.password, user) || !user) {
+    const user = await this.users
+      .findOne({ email: new RegExp(`^${dto.email.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') })
+      .select('+passwordHash +passwordSalt');
+    if (!user) {
+      this.logger.warn('Login failed: invalid credentials');
+      throw new UnauthorizedException('Invalid email or password');
+    }
+    const valid = timingSafeEqual(
+      Buffer.from(this.hash(dto.password, user.passwordSalt), 'hex'),
+      Buffer.from(user.passwordHash, 'hex'),
+    );
+    if (!valid) {
       this.logger.warn('Login failed: invalid credentials');
       throw new UnauthorizedException('Invalid email or password');
     }

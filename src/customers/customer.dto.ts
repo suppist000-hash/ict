@@ -1,5 +1,5 @@
-import { Transform } from 'class-transformer';
-import { IsEmail, IsIn, IsNotEmpty, IsOptional, IsString, MaxLength, ValidateIf } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import { IsBoolean, IsEmail, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Max, MaxLength, Min, ValidateIf } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 
 function trim({ value }: { value: unknown }) {
@@ -22,19 +22,25 @@ export class CustomerDto {
   phone!: string;
 
   @ApiPropertyOptional({ example: 'an@example.com', format: 'email' })
-  @Transform(trim)
-  @ValidateIf((_, value) => value !== undefined)
+  @Transform(({ value }) => typeof value === 'string' ? value.trim() || null : value)
+  @ValidateIf((_, value) => value !== undefined && value !== null)
   @IsEmail()
-  email?: string;
+  email?: string | null;
 
   @ApiPropertyOptional({ example: 'Ho Chi Minh City' })
   @Transform(trim)
   @ValidateIf((_, value) => value !== undefined)
   @IsString()
+  @MaxLength(500)
   address?: string;
 }
 
-export class UpdateCustomerDto extends PartialType(CustomerDto, { skipNullProperties: false }) {}
+export class UpdateCustomerDto extends PartialType(CustomerDto, { skipNullProperties: false }) {
+  @ApiPropertyOptional({ description: 'Set false to deactivate or true to reactivate a customer' })
+  @IsOptional()
+  @IsBoolean()
+  active?: boolean;
+}
 
 export class CustomerQueryDto {
   @ApiPropertyOptional({ description: 'Partial search by name or phone', maxLength: 120 })
@@ -46,4 +52,24 @@ export class CustomerQueryDto {
   @IsOptional()
   @IsIn(['true', 'false'])
   active?: 'true' | 'false';
+
+  @ApiPropertyOptional({ minimum: 1, default: 1 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page?: number;
+
+  @ApiPropertyOptional({ minimum: 1, maximum: 100, default: 20 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit?: number;
+
+  @ApiPropertyOptional({ enum: ['true', 'false', 'all'], description: 'Optional status filter; omitted returns all customers' })
+  @IsOptional()
+  @IsIn(['true', 'false', 'all'])
+  active?: 'true' | 'false' | 'all';
 }
