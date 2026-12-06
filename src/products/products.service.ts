@@ -5,21 +5,19 @@ import { isDuplicate, literalSearch, mongoId } from '../common/database';
 import { CategoriesService } from './categories.service';
 import { categoryCollation } from './category.schema';
 import { Product } from './product.schema';
-import { StockMovement } from './stock-movement.schema';
 import { ProductDto, ProductQueryDto, UpdateProductDto } from './product.dto';
 import { StockService } from './stock.service';
 
 export function productView<T extends Product>(product: T) {
   const lowStockAlert = product.quantity > 0 && product.quantity <= (product.lowStockThreshold ?? 5);
   const status = product.quantity <= 0 ? 'Out' : lowStockAlert ? 'Low' : 'Current';
-  return { ...product, active: product.active !== false, status, lowStockAlert };
+  return { ...product, active: product.active !== false, recordStatus: product.recordStatus ?? 'ACTIVE', status, lowStockAlert };
 }
 
 @Injectable()
 export class ProductsService {
   constructor(
     @InjectModel(Product.name) private readonly products: Model<Product>,
-    @InjectModel(StockMovement.name) private readonly movements: Model<StockMovement>,
     private readonly categories: CategoriesService,
     private readonly stock: StockService,
   ) {}
@@ -41,7 +39,10 @@ export class ProductsService {
   }
 
   async findAll(query: ProductQueryDto) {
-    const filter: FilterQuery<Product> = { active: query.active === 'false' ? false : { $ne: false } };
+    const filter: FilterQuery<Product> = {
+      recordStatus: query.recordStatus === 'DELETED' ? 'DELETED' : { $ne: 'DELETED' },
+    };
+    if (query.recordStatus !== 'DELETED') filter.active = query.active === 'false' ? false : { $ne: false };
     if (query.category) filter.category = query.category;
     if (query.search?.trim()) {
       const match = literalSearch(query.search.trim());
@@ -62,7 +63,7 @@ export class ProductsService {
   }
 
   async findOne(id: string) {
-    const product = await this.products.findById(mongoId(id)).lean();
+    const product = await this.products.findOne({ _id: mongoId(id), recordStatus: { $ne: 'DELETED' } }).lean();
     if (!product) throw new NotFoundException('Product not found');
     return productView(product);
   }
@@ -73,7 +74,7 @@ export class ProductsService {
       return await this.products.db.transaction(async session => {
         const changes = { ...dto };
         if (dto.category !== undefined) changes.category = await this.categories.lockName(dto.category, session);
-        const product = await this.products.findByIdAndUpdate(productId, { $set: changes }, {
+        const product = await this.products.findOneAndUpdate({ _id: productId, recordStatus: { $ne: 'DELETED' } }, { $set: changes }, {
           new: true, runValidators: true, session,
         }).lean();
         if (!product) throw new NotFoundException('Product not found');
@@ -86,17 +87,25 @@ export class ProductsService {
   }
 
   async remove(id: string) {
-    const productId = mongoId(id);
-    return this.products.db.transaction(async session => {
-      const product = await this.products.findByIdAndDelete(productId, { session }).lean();
-      if (!product) throw new NotFoundException('Product not found');
-      await this.movements.deleteMany({ productId }, { session });
-      return productView(product);
-    });
+    const product = await this.products.findOneAndUpdate(
+      { _id: mongoId(id), recordStatus: { $ne: 'DELETED' } },
+      { $set: { recordStatus: 'DELETED' } }, { new: true },
+    ).lean();
+    if (!product) throw new NotFoundException('Product not found');
+    return productView(product);
+  }
+
+  async restore(id: string) {
+    const product = await this.products.findOneAndUpdate(
+      { _id: mongoId(id), recordStatus: 'DELETED' },
+      { $set: { recordStatus: 'ACTIVE' } }, { new: true },
+    ).lean();
+    if (!product) throw new NotFoundException('Deleted product not found');
+    return productView(product);
   }
 
   async activate(id: string) {
-    const product = await this.products.findByIdAndUpdate(mongoId(id), { $set: { active: true } }, { new: true }).lean();
+    const product = await this.products.findOneAndUpdate({ _id: mongoId(id), recordStatus: { $ne: 'DELETED' } }, { $set: { active: true } }, { new: true }).lean();
     if (!product) throw new NotFoundException('Product not found');
     return productView(product);
   }

@@ -26,6 +26,7 @@ export class StockService {
     const product = await this.products.findOneAndUpdate(
       {
         _id: productId,
+        recordStatus: { $ne: 'DELETED' },
         active: { $ne: false },
         quantity: { $gte: Math.max(0, -quantity), $lte: maxStock - Math.max(0, quantity) },
       },
@@ -35,6 +36,7 @@ export class StockService {
     if (!product) {
       const current = await this.products.findById(productId).session(session).lean();
       if (!current) throw new NotFoundException('Product not found');
+      if (current.recordStatus === 'DELETED') throw new NotFoundException('Product not found');
       if (current.active === false) throw new ConflictException('Product is inactive');
       if (quantity > 0) throw new ConflictException('Stock would exceed the maximum quantity');
       throw new ConflictException({
@@ -67,7 +69,7 @@ export class StockService {
     const end = to ? new Date(to) : undefined;
     if (end && to?.length === 10) end.setUTCHours(23, 59, 59, 999);
     if (start && end && start > end) throw new BadRequestException('from must be on or before to');
-    if (!await this.products.exists({ _id: productId })) throw new NotFoundException('Product not found');
+    if (!await this.products.exists({ _id: productId, recordStatus: { $ne: 'DELETED' } })) throw new NotFoundException('Product not found');
 
     return this.movements.find({
       productId,
