@@ -12,8 +12,6 @@ import { UnexpectedErrorFilter } from './common/unexpected-error.filter';
 
 export async function createApp(logger?: LoggerService | false) {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { logger, abortOnError: false });
-async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
   app.enableCors({
     origin: [/^http:\/\/(localhost|127\.0\.0\.1):5173$/],
     methods: ['GET', 'HEAD', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
@@ -49,7 +47,6 @@ async function bootstrap() {
 async function bootstrap() {
   const app = await createApp();
   await app.listen(process.env.PORT || 3000, process.env.HOST || '127.0.0.1');
-  await app.listen(process.env.PORT || 3000, '0.0.0.0');
   Logger.log(`API is running at ${await app.getUrl()}/api`, 'Bootstrap');
   Logger.log(`Swagger UI is running at ${await app.getUrl()}/api/docs`, 'Bootstrap');
   Logger.log(`ICT workspace is running at ${await app.getUrl()}/ict/`, 'Bootstrap');

@@ -41,7 +41,7 @@ export class ProductsController {
   }
   @Delete(':id')
   @OwnerOnly()
-  @ApiOperation({ summary: 'Deactivate a product' })
+  @ApiOperation({ summary: 'Permanently delete a product and its stock movement history' })
   remove(@Param('id') id: string) {
     return this.productsService.remove(id);
   }

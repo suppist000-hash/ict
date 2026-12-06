@@ -12,6 +12,7 @@ import { paymentMethods } from './payment';
 
 const orderNumberOf = (id: Types.ObjectId) => `SO-${id.toHexString().toUpperCase()}`;
 type OrderRecord = Order & { _id: Types.ObjectId };
+type ProductSnapshot = { price: number; sku: string; name: string };
 
 function summary(order: OrderRecord, customerName = order.customerName ?? null) {
   return {
@@ -20,9 +21,11 @@ function summary(order: OrderRecord, customerName = order.customerName ?? null) 
     createdAt: order.createdAt,
     customerId: order.customerId,
     customerName,
-    status: order.status,
+    status: order.status ?? 'COMPLETED',
     total: order.total,
+    itemCount: order.itemCount ?? (order.items?.length ?? null),
     paymentMethod: order.paymentMethod ?? null,
+    cancellationReason: order.cancellationReason ?? null,
   };
 }
 
@@ -49,49 +52,30 @@ export class OrdersService {
     const id = new Types.ObjectId();
     const orderNumber = orderNumberOf(id);
     const customerId = dto.customerId ? mongoId(dto.customerId) : null;
-  private view(order: Record<string, any>) {
-    return {
-      ...order,
-      status: order.status ?? 'COMPLETED',
-      orderNumber: order.orderNumber ?? `SO-${order._id.toString().toUpperCase()}`,
-      items: (order.items ?? []).map((item: OrderLine) => ({
-        ...item,
-        lineTotal: item.lineTotal ?? Math.round(item.price * item.quantity * 100) / 100,
-      })),
-    };
-  }
-
-  private groupItems(items: { productId: string; quantity: number }[]) {
     const quantities = new Map<string, number>();
-    for (const item of items) {
+    for (const item of dto.items) {
       const productId = mongoId(item.productId);
       const quantity = (quantities.get(productId) ?? 0) + item.quantity;
       if (!Number.isSafeInteger(quantity)) throw new BadRequestException('Order quantity is too large');
       quantities.set(productId, quantity);
     }
-    return quantities;
-  }
-
-  create(dto: OrderDto, userId: string) {
-    const id = new Types.ObjectId();
-    const orderNumber = `SO-${id.toHexString().toUpperCase()}`;
-    const customerId = dto.customerId ? mongoId(dto.customerId) : null;
-    const quantities = this.groupItems(dto.items);
 
     return this.orders.db.transaction(async session => {
       let customerName: string | undefined;
       if (customerId) {
-        // The write conflicts with concurrent deactivation and serializes the two operations.
+        // Serialize checkout with customer deactivation through a write conflict.
         const customer = await this.customers.findOneAndUpdate(
-          { _id: customerId, active: { $ne: false } }, { $inc: { checkoutVersion: 1 } }, { session, timestamps: false },
+          { _id: customerId, active: { $ne: false } },
+          { $inc: { checkoutVersion: 1 } },
+          { session, timestamps: false },
         ).select('name');
         if (!customer) {
-          if (!await this.customers.exists({ _id: customerId }).session(session)) throw new NotFoundException('Customer not found');
+          if (!await this.customers.exists({ _id: customerId }).session(session)) {
+            throw new NotFoundException('Customer not found');
+          }
           throw new ConflictException('Customer is inactive');
         }
         customerName = customer.name;
-      if (customerId && !await this.customers.exists({ _id: customerId, active: { $ne: false } }).session(session)) {
-        throw new NotFoundException('Customer not found or inactive');
       }
 
       const items: OrderLine[] = [];
@@ -105,19 +89,144 @@ export class OrdersService {
       }
       const [order] = await this.orders.create([{
         _id: id, orderNumber, customerId, customerName, paymentMethod: dto.paymentMethod,
-        items, total: totalCents / 100, createdBy: userId,
+        items, itemCount: items.length, total: totalCents / 100, createdBy: userId,
       }], { session });
       return detail(order);
-        _id: id, orderNumber, customerId, items, total: totalCents / 100, createdBy: userId,
-        status: 'COMPLETED',
-      }], { session });
-      return this.view(order.toObject());
+    });
+  }
+
+  async update(id: string, dto: import('./order.dto').UpdateOrderDto, userId: string) {
+    const orderId = mongoId(id);
+    if (dto.paymentMethod === undefined && dto.customerId === undefined && dto.items === undefined) {
+      throw new BadRequestException('Provide at least one field to update');
+    }
+    if (dto.paymentMethod !== undefined && !paymentMethods.includes(dto.paymentMethod)) {
+      throw new BadRequestException('Invalid payment method');
+    }
+    if (dto.items !== undefined && !Array.isArray(dto.items)) {
+      throw new BadRequestException('Items must be an array');
+    }
+
+    return this.orders.db.transaction(async session => {
+      const order = await this.orders.findById(orderId).session(session);
+      if (!order) throw new NotFoundException('Order not found');
+      if (order.status === 'CANCELLED') throw new ConflictException('Cancelled orders cannot be edited');
+
+      let customerId = order.customerId;
+      let customerName = order.customerName ?? null;
+      if (dto.customerId !== undefined) {
+        customerId = dto.customerId ? mongoId(dto.customerId) : null;
+        if (customerId) {
+          const customer = await this.customers.findOneAndUpdate(
+            { _id: customerId, active: { $ne: false } },
+            { $inc: { checkoutVersion: 1 } },
+            { session, timestamps: false },
+          ).select('name');
+          if (!customer) {
+            if (!await this.customers.exists({ _id: customerId }).session(session)) {
+              throw new NotFoundException('Customer not found');
+            }
+            throw new ConflictException('Customer is inactive');
+          }
+          customerName = customer.name;
+        } else {
+          customerName = null;
+        }
+      }
+
+      let items = order.items.map(item => ({
+        productId: item.productId, sku: item.sku, name: item.name, price: item.price,
+        quantity: item.quantity, lineTotal: item.lineTotal,
+      }));
+      let total = order.total;
+      if (dto.items !== undefined) {
+        const requested = new Map<string, number>();
+        for (const item of dto.items) {
+          const productId = mongoId(item.productId);
+          const quantity = (requested.get(productId) ?? 0) + item.quantity;
+          if (!Number.isSafeInteger(quantity)) throw new BadRequestException('Order quantity is too large');
+          requested.set(productId, quantity);
+        }
+        const previous = new Map<string, OrderLine>();
+        const oldQuantities = new Map<string, number>();
+        for (const item of order.items) {
+          const productId = mongoId(item.productId);
+          previous.set(productId, item);
+          oldQuantities.set(productId, (oldQuantities.get(productId) ?? 0) + item.quantity);
+        }
+        const changedProducts = new Map<string, ProductSnapshot>();
+        const productIds = new Set([...oldQuantities.keys(), ...requested.keys()]);
+        for (const productId of productIds) {
+          const difference = (requested.get(productId) ?? 0) - (oldQuantities.get(productId) ?? 0);
+          if (!difference) continue;
+          const changed = await this.stock.change(
+            productId, -difference, difference > 0 ? 'sale' : 'adjustment', userId, session,
+            difference < 0 ? `Order edit ${order.orderNumber ?? orderNumberOf(order._id as Types.ObjectId)}` : null,
+            order.orderNumber,
+          );
+          changedProducts.set(productId, changed);
+        }
+
+        let totalCents = 0;
+        items = [...requested].map(([productId, quantity]) => {
+          const original = previous.get(productId);
+          const changed = changedProducts.get(productId);
+          if (!original && !changed) throw new BadRequestException('Unable to add order item');
+          const price = original?.price ?? changed!.price;
+          const sku = original?.sku ?? changed!.sku;
+          const name = original?.name ?? changed!.name;
+          const lineCents = Math.round(price * quantity * 100);
+          totalCents += lineCents;
+          if (!Number.isSafeInteger(totalCents)) throw new BadRequestException('Order total is too large');
+          return { productId, sku, name, price, quantity, lineTotal: lineCents / 100 };
+        });
+        total = totalCents / 100;
+      }
+
+      await this.orders.updateOne({ _id: orderId, status: { $ne: 'CANCELLED' } }, { $set: {
+        customerId, customerName, paymentMethod: dto.paymentMethod ?? order.paymentMethod,
+        items, itemCount: items.length, total, updatedBy: userId,
+      } }, { session, runValidators: true });
+      const updated = await this.orders.findById(orderId).session(session).lean();
+      if (!updated) throw new NotFoundException('Order not found');
+      const names = await this.customerNames([updated]);
+      return detail(updated, updated.customerName ?? names.get(updated.customerId ?? '') ?? null);
+    });
+  }
+
+  async cancel(id: string, reason: string | undefined, userId: string) {
+    const orderId = mongoId(id);
+    return this.orders.db.transaction(async session => {
+      const order = await this.orders.findById(orderId).session(session);
+      if (!order) throw new NotFoundException('Order not found');
+      if (order.status === 'CANCELLED') throw new ConflictException('Order is already cancelled');
+      const orderNumber = order.orderNumber ?? orderNumberOf(order._id as Types.ObjectId);
+      const quantities = new Map<string, number>();
+      for (const item of order.items) {
+        const productId = mongoId(item.productId);
+        quantities.set(productId, (quantities.get(productId) ?? 0) + item.quantity);
+      }
+      const movementReason = reason?.trim() ? `Order cancelled: ${reason.trim()}` : `Order cancelled ${orderNumber}`;
+      for (const [productId, quantity] of quantities) {
+        await this.stock.change(productId, quantity, 'adjustment', userId, session, movementReason, orderNumber);
+      }
+      await this.orders.updateOne({ _id: orderId, status: { $ne: 'CANCELLED' } }, { $set: {
+        status: 'CANCELLED', cancellationReason: reason?.trim() || null,
+        cancelledBy: userId, cancelledAt: new Date(), updatedBy: userId,
+      } }, { session });
+      const cancelled = await this.orders.findById(orderId).session(session).lean();
+      if (!cancelled) throw new NotFoundException('Order not found');
+      const names = await this.customerNames([cancelled]);
+      return detail(cancelled, cancelled.customerName ?? names.get(cancelled.customerId ?? '') ?? null);
     });
   }
 
   async findByCustomer(id: string) {
     const customerId = mongoId(id);
-    const orders = await this.orders.find({ customerId, status: 'COMPLETED' })
+    const orders = await this.orders.find({
+      customerId,
+      $or: [{ status: { $in: ['COMPLETED', 'CANCELLED'] } }, { status: { $exists: false } }],
+    })
       .sort({ createdAt: -1, _id: -1 }).lean();
     return orders.map(order => detail(order));
   }
@@ -130,12 +239,15 @@ export class OrdersService {
 
   async list(query: OrderQueryDto) {
     const { page, limit } = query;
-    const filter: FilterQuery<Order> = { status: 'COMPLETED' };
+    const filter: FilterQuery<Order> = {};
     const from = query.from ? dateBoundary(query.from) : undefined;
     const to = query.to ? dateBoundary(addDays(query.to, 1)) : undefined;
     if (from && to && from >= to) throw new BadRequestException('Start date must be on or before end date');
     if (from || to) filter.createdAt = { ...(from && { $gte: from }), ...(to && { $lt: to }) };
     const clauses: FilterQuery<Order>[] = [];
+    if (query.status === 'COMPLETED') clauses.push({ $or: [{ status: 'COMPLETED' }, { status: { $exists: false } }] });
+    if (query.status === 'CANCELLED') clauses.push({ status: 'CANCELLED' });
+    if (!query.status || query.status === 'all') clauses.push({ $or: [{ status: { $in: ['COMPLETED', 'CANCELLED'] } }, { status: { $exists: false } }] });
     const number = query.number?.trim();
     if (number) {
       const match = literalSearch(number);
@@ -163,15 +275,10 @@ export class OrdersService {
   }
 
   async findOne(id: string) {
-    const order = await this.orders.findOne({ _id: mongoId(id), status: 'COMPLETED' }).lean();
+    const order = await this.orders.findOne({ _id: mongoId(id) }).lean();
     if (!order) throw new NotFoundException('Order not found');
     const names = await this.customerNames([order]);
     return detail(order, order.customerName ?? names.get(order.customerId ?? '') ?? null);
-    const orders = await this.orders.find({
-      customerId,
-      $or: [{ status: 'COMPLETED' }, { status: { $exists: false } }],
-    }).sort({ createdAt: -1, _id: -1 }).lean();
-    return orders.map(order => this.view(order));
   }
 
 }

@@ -44,12 +44,12 @@ export async function customers() {
               order.items.map(item => item.name + ' × ' + item.quantity).join(', '), money(order.total),
             ])));
         }) : null,
-        owner() && customer.active !== false ? action('Ngừng hoạt động', async () => {
-          if (!window.confirm('Ngừng hoạt động hồ sơ ' + customer.name + '?')) return;
+        owner() ? action('Xóa khách', async () => {
+          if (!window.confirm('Xóa vĩnh viễn hồ sơ khách ' + customer.name + '? Đơn hàng cũ vẫn được giữ.')) return;
           await api('/customers/' + customer._id, { method: 'DELETE' });
           editor.replaceChildren();
           await refresh();
-          notify('Đã ngừng hoạt động hồ sơ khách.');
+          notify('Đã xóa hồ sơ khách hàng.');
         }) : null),
     ])));
   }
@@ -161,8 +161,8 @@ export async function catalogue() {
     const rows = products.map(product => {
       const actions = [action('Xem kho', () => showStock(product))];
       if (owner() && product.active) actions.push(action('Sửa sản phẩm', () => openEditor(product)),
-        action('Ngừng bán', async () => {
-          if (!window.confirm('Ngừng bán ' + product.name + '?')) return;
+        action('Xóa', async () => {
+          if (!window.confirm('Xóa vĩnh viễn sản phẩm ' + product.name + '? Lịch sử biến động kho sẽ bị xóa, còn chi tiết trong các đơn cũ được giữ lại.')) return;
           await api('/products/' + product._id, { method: 'DELETE' });
           stockDetails.replaceChildren();
           await refresh();

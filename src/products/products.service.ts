@@ -5,6 +5,7 @@ import { isDuplicate, literalSearch, mongoId } from '../common/database';
 import { CategoriesService } from './categories.service';
 import { categoryCollation } from './category.schema';
 import { Product } from './product.schema';
+import { StockMovement } from './stock-movement.schema';
 import { ProductDto, ProductQueryDto, UpdateProductDto } from './product.dto';
 import { StockService } from './stock.service';
 
@@ -18,6 +19,7 @@ export function productView<T extends Product>(product: T) {
 export class ProductsService {
   constructor(
     @InjectModel(Product.name) private readonly products: Model<Product>,
+    @InjectModel(StockMovement.name) private readonly movements: Model<StockMovement>,
     private readonly categories: CategoriesService,
     private readonly stock: StockService,
   ) {}
@@ -84,9 +86,13 @@ export class ProductsService {
   }
 
   async remove(id: string) {
-    const product = await this.products.findByIdAndUpdate(mongoId(id), { $set: { active: false } }, { new: true }).lean();
-    if (!product) throw new NotFoundException('Product not found');
-    return productView(product);
+    const productId = mongoId(id);
+    return this.products.db.transaction(async session => {
+      const product = await this.products.findByIdAndDelete(productId, { session }).lean();
+      if (!product) throw new NotFoundException('Product not found');
+      await this.movements.deleteMany({ productId }, { session });
+      return productView(product);
+    });
   }
 
   async activate(id: string) {
