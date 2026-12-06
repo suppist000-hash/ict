@@ -41,9 +41,15 @@ export class ProductsController {
   }
   @Delete(':id')
   @OwnerOnly()
-  @ApiOperation({ summary: 'Permanently delete a product and its stock movement history' })
+  @ApiOperation({ summary: 'Soft-delete a product while keeping its stock movement history' })
   remove(@Param('id') id: string) {
     return this.productsService.remove(id);
+  }
+  @Patch(':id/restore')
+  @OwnerOnly()
+  @ApiOperation({ summary: 'Restore a soft-deleted product' })
+  restore(@Param('id') id: string) {
+    return this.productsService.restore(id);
   }
   @Patch(':id/activate')
   @OwnerOnly()

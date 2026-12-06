@@ -159,16 +159,22 @@ export async function catalogue() {
     filters = data;
     const products = await api('/products' + query(data));
     const rows = products.map(product => {
-      const actions = [action('Xem kho', () => showStock(product))];
-      if (owner() && product.active) actions.push(action('Sửa sản phẩm', () => openEditor(product)),
+      const deleted = product.recordStatus === 'DELETED';
+      const actions = deleted ? [] : [action('Xem kho', () => showStock(product))];
+      if (owner() && deleted) actions.push(action('Khôi phục', async () => {
+        await api('/products/' + product._id + '/restore', { method: 'PATCH' });
+        await refresh();
+        notify('Đã khôi phục sản phẩm.');
+      }));
+      if (owner() && !deleted && product.active) actions.push(action('Sửa sản phẩm', () => openEditor(product)),
         action('Xóa', async () => {
-          if (!window.confirm('Xóa vĩnh viễn sản phẩm ' + product.name + '? Lịch sử biến động kho sẽ bị xóa, còn chi tiết trong các đơn cũ được giữ lại.')) return;
+          if (!window.confirm('Chuyển sản phẩm ' + product.name + ' vào danh sách đã xóa? Có thể khôi phục sau.')) return;
           await api('/products/' + product._id, { method: 'DELETE' });
           stockDetails.replaceChildren();
           await refresh();
         }));
       const fields = [product.name, product.sku, product.category, money(product.price),
-        money(product.quantity), product.lowStockAlert ? 'Low · Sắp hết' : product.status,
+        money(product.quantity), deleted ? 'Đã xóa' : product.lowStockAlert ? 'Low · Sắp hết' : product.status,
         node('div', { className: 'actions' }, actions)];
       return node('tr', { className: product.lowStockAlert ? 'low' : '' }, fields.map(value => node('td', {}, value)));
     });
@@ -178,7 +184,7 @@ export async function catalogue() {
   const filter = form([field('Tên hoặc SKU', 'search', { maxlength: 120 }),
     choice('Danh mục lọc', 'category', [['', 'Tất cả'], ...categoryOptions()]),
     choice('Tồn kho', 'status', [['', 'Tất cả'], ['Current', 'Current'], ['Low', 'Low'], ['Out', 'Out']]),
-    choice('Trạng thái bán', 'active', [['true', 'Đang bán'], ['false', 'Đã ngừng bán']])], 'Lọc sản phẩm', refresh);
+    ...(owner() ? [choice('Trạng thái bản ghi', 'recordStatus', [['ACTIVE', 'Đang lưu'], ['DELETED', 'Đã xóa']])] : [])], 'Lọc sản phẩm', refresh);
   await refresh();
   return panel('Sản phẩm và tồn kho', filter, owner() ? action('Thêm sản phẩm', () => openEditor()) : null, editor, list, stockDetails);
 }
