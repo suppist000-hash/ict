@@ -59,7 +59,18 @@ export function action(label, handler, primary = false) {
 }
 
 export function field(label, name, attributes = {}) {
-  return node('label', {}, label, node('input', { name, ...attributes }));
+  const input = node('input', { name, ...attributes });
+  if (attributes.type !== 'password') return node('label', {}, label, input);
+  const toggle = node('button', { type: 'button', className: 'password-visibility', 'aria-label': 'Hiện mật khẩu', 'aria-pressed': 'false' }, 'Hiện');
+  toggle.addEventListener('click', () => {
+    const visible = input.type === 'password';
+    input.type = visible ? 'text' : 'password';
+    toggle.textContent = visible ? 'Ẩn' : 'Hiện';
+    toggle.setAttribute('aria-label', visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu');
+    toggle.setAttribute('aria-pressed', String(visible));
+    input.focus();
+  });
+  return node('label', {}, label, node('span', { className: 'password-control' }, input, toggle));
 }
 
 export function choice(label, name, options, value) {
