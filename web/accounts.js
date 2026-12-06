@@ -22,8 +22,8 @@ export async function staff() {
     const users = await api('/auth/staff');
     list.replaceChildren(renderTable(['Nhân viên', 'Email', 'Trạng thái', 'Thao tác'], users.map(user => [
       user.name, user.email, !user.active ? 'Đã vô hiệu hóa' : user.mustChangePassword ? 'Chờ đổi mật khẩu' : 'Đang hoạt động',
-      !user.active ? '—' : node('div', { className: 'actions' },
-        action('Đặt lại mật khẩu', () => {
+      node('div', { className: 'actions' },
+        user.active ? action('Đặt lại mật khẩu', () => {
           edit.replaceChildren(form([
             passwordField('Mật khẩu tạm mới cho ' + user.name, 'temporaryPassword', { minlength: 8, autocomplete: 'new-password' }),
           ], 'Lưu mật khẩu tạm', async data => {
@@ -33,13 +33,13 @@ export async function staff() {
             notify('Đã đặt lại mật khẩu.');
           }));
           edit.querySelector('input').focus();
-        }),
-        action('Vô hiệu hóa', async () => {
-          if (!window.confirm('Vô hiệu hóa tài khoản ' + user.name + '?')) return;
+        }) : null,
+        action('Xóa', async () => {
+          if (!window.confirm('Xóa vĩnh viễn tài khoản ' + user.name + '? Phiên đăng nhập hiện tại sẽ bị thu hồi.')) return;
           await api('/auth/staff/' + user._id, { method: 'DELETE' });
           edit.replaceChildren();
           await refresh();
-          notify('Đã vô hiệu hóa tài khoản.');
+          notify('Đã xóa tài khoản nhân viên.');
         })),
     ])));
   }

@@ -68,10 +68,7 @@ export class AuthService implements OnModuleInit {
       this.logger.warn('Login failed: invalid credentials');
       throw new UnauthorizedException('Invalid email or password');
     }
-    const valid = timingSafeEqual(
-      Buffer.from(this.hash(dto.password, user.passwordSalt), 'hex'),
-      Buffer.from(user.passwordHash, 'hex'),
-    );
+    const valid = await this.matches(dto.password, user);
     if (!valid) {
       this.logger.warn('Login failed: invalid credentials');
       throw new UnauthorizedException('Invalid email or password');
@@ -129,9 +126,13 @@ export class AuthService implements OnModuleInit {
       mustChangePassword: user.mustChangePassword === true,
     }));
   }
-  async deactivateStaff(id: string) {
-    const result = await this.users.updateOne({ _id: mongoId(id), role: 'Staff' }, { $set: { active: false } });
-    if (!result.matchedCount) throw new NotFoundException('Staff account not found');
+  async deleteStaff(id: string) {
+    const staffId = mongoId(id);
+    await this.users.db.transaction(async session => {
+      const result = await this.users.deleteOne({ _id: staffId, role: 'Staff' }, { session });
+      if (!result.deletedCount) throw new NotFoundException('Staff account not found');
+      await this.sessions.deleteMany({ userId: staffId }, { session });
+    });
   }
   async resetStaffPassword(id: string, password: string) {
     const fields = await this.passwordFields(password);

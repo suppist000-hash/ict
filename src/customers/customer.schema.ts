@@ -5,6 +5,8 @@ export class Customer {
   name!: string;
   @Prop({ required: true })
   phone!: string;
+  @Prop({ select: false })
+  phoneUnique?: string;
   @Prop()
   email?: string;
   @Prop()
@@ -15,3 +17,4 @@ export class Customer {
 export const CustomerSchema = SchemaFactory.createForClass(Customer);
 CustomerSchema.index({ email: 1 }, { name: 'customer_email_optional', unique: true, sparse: true });
 CustomerSchema.index({ phone: 1 });
+CustomerSchema.index({ phoneUnique: 1 }, { name: 'customer_phone_unique', unique: true, sparse: true });

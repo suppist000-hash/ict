@@ -4,11 +4,13 @@ import { Model, Types } from 'mongoose';
 import { isDuplicate, literalSearch, mongoId } from '../common/database';
 import { Customer } from './customer.schema';
 import { CustomerDto, CustomerQueryDto, UpdateCustomerDto } from './customer.dto';
+import { Order } from '../orders/order.schema';
 
 @Injectable()
 export class CustomersService implements OnModuleInit {
   constructor(
     @InjectModel(Customer.name) private readonly customers: Model<Customer>,
+    @InjectModel(Order.name) private readonly orders: Model<Order>,
   ) {}
 
   async onModuleInit() {
@@ -28,9 +30,9 @@ export class CustomersService implements OnModuleInit {
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
     const paginated = query.page !== undefined || query.limit !== undefined;
-    const filter: Record<string, unknown> = {};
+    const filter: Record<string, unknown> = { active: { $ne: false } };
     if (query.active === 'false') filter.active = false;
-    if (query.active === 'true') filter.active = { $ne: false };
+    if (query.active === 'all') delete filter.active;
     if (query.search?.trim()) {
       const match = literalSearch(query.search.trim());
       filter.$or = [{ name: match }, { phone: match }, { email: match }];
@@ -53,14 +55,27 @@ export class CustomersService implements OnModuleInit {
     } : customer;
   }
 
+  private async assertUniqueContacts(values: { phone?: string; email?: string | null }, exceptId?: string) {
+    const except = exceptId ? { _id: { $ne: exceptId } } : {};
+    if (values.phone !== undefined && await this.customers.exists({ phone: values.phone, ...except })) {
+      throw new ConflictException('Phone number already exists');
+    }
+    if (values.email && await this.customers.exists({ email: literalSearch(values.email), ...except })) {
+      throw new ConflictException('Email already exists');
+    }
+  }
+
   async create(dto: CustomerDto) {
     try {
-      const values = { ...dto };
+      const values = { ...dto, phoneUnique: dto.phone };
       if (!values.email) delete values.email;
+      await this.assertUniqueContacts(values);
       const customer = await this.customers.create(values);
-      return await this.withWarning(customer.toObject());
+      const result = customer.toObject();
+      delete result.phoneUnique;
+      return await this.withWarning(result);
     } catch (error) {
-      if (isDuplicate(error)) throw new ConflictException('Customer email already exists');
+      if (isDuplicate(error)) throw new ConflictException('Phone number or email already exists');
       throw error;
     }
   }
@@ -75,33 +90,38 @@ export class CustomersService implements OnModuleInit {
 
   async update(id: string, dto: UpdateCustomerDto) {
     try {
-      const customer = await this.customers.findOneAndUpdate({ _id: mongoId(id), active: { $ne: false } }, { $set: dto }, {
-      const changes = { ...dto };
+      const customerId = mongoId(id);
+      const changes = { ...dto, ...(dto.phone !== undefined ? { phoneUnique: dto.phone } : {}) };
       const update: Record<string, unknown> = { $set: changes };
       if (dto.email === null) {
         delete changes.email;
         update.$unset = { email: 1 };
       }
-      const customer = await this.customers.findByIdAndUpdate(mongoId(id), update, {
+      await this.assertUniqueContacts(changes, customerId);
+      if (changes.phoneUnique !== undefined) update.$set = { ...(update.$set as object), phoneUnique: changes.phoneUnique };
+      const customer = await this.customers.findByIdAndUpdate(customerId, update, {
         new: true, runValidators: true,
       }).lean();
       if (!customer) throw new NotFoundException('Customer not found');
       return await this.withWarning(customer);
     } catch (error) {
-      if (isDuplicate(error)) throw new ConflictException('Customer email already exists');
+      if (isDuplicate(error)) throw new ConflictException('Phone number or email already exists');
       throw error;
     }
   }
 
   async remove(id: string) {
-    const customer = await this.customers.findByIdAndUpdate(mongoId(id), { $set: { active: false } }, { new: true });
-    if (!customer) throw new NotFoundException('Customer not found');
-    return customer;
-  }
-
-  async activate(id: string) {
-    const customer = await this.customers.findByIdAndUpdate(mongoId(id), { $set: { active: true } }, { new: true });
-    if (!customer) throw new NotFoundException('Customer not found');
-    return customer;
+    const customerId = mongoId(id);
+    return this.customers.db.transaction(async session => {
+      const customer = await this.customers.findByIdAndDelete(customerId, { session }).lean();
+      if (!customer) throw new NotFoundException('Customer not found');
+      // Preserve the customer name snapshot on old orders that predate this field.
+      await this.orders.updateMany(
+        { customerId, $or: [{ customerName: { $exists: false } }, { customerName: null }] },
+        { $set: { customerName: customer.name } },
+        { session },
+      );
+      return customer;
+    });
   }
 }

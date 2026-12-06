@@ -178,7 +178,7 @@ async function run() {
     const emptyCategory = await post(201, '/categories', owner, { name: 'Empty' });
     await expect(204, '/categories/' + emptyCategory._id, { method: 'DELETE', token: owner });
     await expect(200, '/products/' + id, { method: 'DELETE', token: owner });
-    await post(409, '/orders', staff, { paymentMethod: 'cash', items: [{ productId: id, quantity: 1 }] });
+    await post(404, '/orders', staff, { paymentMethod: 'cash', items: [{ productId: id, quantity: 1 }] });
     await expect(403, '/orders/customer/' + customer._id, { token: staff });
     const history = await expect(200, '/orders/customer/' + customer._id, { token: owner });
     assert.deepEqual(history.map(entry => entry.orderNumber), [latest.orderNumber, order.orderNumber]);
@@ -200,11 +200,12 @@ async function run() {
 
     await expect(403, '/customers/' + customer._id, { method: 'DELETE', token: staff });
     await expect(200, '/customers/' + customer._id, { method: 'DELETE', token: owner });
+    await expect(404, '/customers/' + customer._id, { token: owner });
     assert.deepEqual(await expect(200, '/customers?search=Customer%20One', { token: staff }), []);
-    assert.equal((await expect(200, '/customers?active=false', { token: owner }))[0]._id, customer._id);
+    assert.deepEqual(await expect(200, '/customers?active=false', { token: owner }), []);
     assert.equal((await expect(200, '/orders/customer/' + customer._id, { token: owner })).length, 2);
     assert.equal((await expect(200, '/orders/' + order._id, { token: staff })).customerName, 'Customer One');
-    await post(409, '/orders', staff, { paymentMethod: 'cash', customerId: customer._id,
+    await post(404, '/orders', staff, { paymentMethod: 'cash', customerId: customer._id,
       items: [{ productId: id, quantity: 1 }] });
 
     const today = (await expect(200, '/reports/dashboard', { token: owner })).date;
@@ -301,8 +302,7 @@ async function run() {
     await expect(401, '/auth/me', { token: resetToken });
     await post(401, '/auth/login', undefined, { email: staffAccount.email, password: 'reset-password' });
     const staffList = await expect(200, '/auth/staff', { token: owner });
-    assert.equal(staffList[0].active, false);
-    assert.ok(!('passwordHash' in staffList[0]) && !('passwordSalt' in staffList[0]));
+    assert.equal(staffList.length, 0);
     await post(204, '/auth/change-password', owner, { currentPassword: ownerAccount.password, newPassword: 'owner-new-password' });
     await expect(401, '/auth/me', { token: owner });
     const newOwner = await login({ ...ownerAccount, password: 'owner-new-password' });

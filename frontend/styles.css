@@ -108,6 +108,16 @@ button {
   line-height:1.4
 }
 
+.field-error {
+  margin:-2px 0 0;
+  color:#dc2626;
+  font-size:12px;
+  line-height:1.4
+}
+
+.field-error[hidden] { display:none }
+.field input[aria-invalid="true"] { border-color:#dc2626; box-shadow:0 0 0 3px #fee2e2 }
+
 .auth-error {
   margin:0;
   color:#dc2626;
@@ -318,12 +328,52 @@ button {
 
 .side-bottom {
   margin-top:auto;
-  border-top:1px solid var(--line);
   padding:17px 7px 0;
+  position:relative
+}
+
+.account-trigger {
+  width:100%;
   display:flex;
   align-items:center;
-  gap:10px
+  gap:10px;
+  padding:0;
+  border:0;
+  appearance:none;
+  text-align:left;
+  background:transparent;
+  color:inherit
 }
+
+.account-trigger:focus { outline:none }
+.account-trigger:focus-visible { outline:2px solid #93b4fa; outline-offset:4px; border-radius:8px }
+
+.account-trigger:hover .account b { color:#245ed4 }
+
+.account-caret {
+  margin-left:auto;
+  color:var(--muted);
+  font-size:15px
+}
+
+.account-profile {
+  display:flex;
+  align-items:flex-start;
+  gap:16px;
+  padding:6px 0 22px
+}
+
+.account-profile-avatar { width:48px; height:48px; flex:none; font-size:16px }
+.account-profile dl { flex:1; min-width:0; margin:0 }
+.account-profile dl > div { margin:0 0 15px }
+.account-profile dl > div:last-child { margin-bottom:0 }
+.account-profile dt { margin-bottom:4px; color:var(--muted); font-size:12px }
+.account-profile dd { margin:0; color:var(--ink); font-size:14px; font-weight:600; overflow-wrap:anywhere }
+.account-profile .role-badge { display:inline-block; width:max-content }
+
+.account-modal-actions { display:flex; justify-content:flex-end; gap:10px; border-top:1px solid var(--line); padding-top:18px }
+.account-modal-actions .danger-action { width:auto; min-height:38px; padding:8px 14px; border:0; border-radius:8px; background:#fff0f0; color:#b83b43 }
+.account-modal-actions .danger-action:hover { background:#ffe4e4 }
 
 .avatar {
   width:34px;
@@ -799,6 +849,8 @@ button {
   padding:20px
 }
 
+.account-backdrop { backdrop-filter:blur(4px) }
+
 .modal {
   width:min(480px,100%);
   border-radius:14px;
@@ -956,6 +1008,27 @@ button {
   padding:16px 7px
 }
 
+.report-grid { display:grid; grid-template-columns:1.1fr .9fr; gap:18px; margin:18px 0 }
+.report-grid .panel,.content>.panel { min-width:0 }
+.report-bars { height:190px; display:flex; align-items:stretch; justify-content:space-around; gap:10px; padding:15px 8px 0; border-bottom:1px solid var(--line); background:repeating-linear-gradient(to bottom,transparent 0,transparent 42px,#edf1f6 43px,#edf1f6 44px) }
+.report-bar-wrap { min-width:24px; flex:1; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:8px }
+.report-bar { width:min(30px,70%); min-height:3px; border-radius:6px 6px 0 0; background:linear-gradient(180deg,#7da7f6,#3974e3) }
+.report-bar-wrap small { color:var(--muted); font-size:10px; white-space:nowrap }
+.category-report { display:grid; gap:15px }
+.category-report>div { display:grid; grid-template-columns:1fr auto; gap:7px 12px; align-items:center; font-size:12px }
+.category-report b { color:#52627a; font-size:11px }
+.category-report i { grid-column:1/-1; height:7px; border-radius:9px; background:#edf1f7; overflow:hidden }
+.category-report i span { display:block; height:100%; border-radius:inherit; background:#3974e3 }
+.report-filters { display:flex; align-items:end; flex-wrap:wrap; gap:10px }
+.report-filters .field { min-width:150px; flex:1; margin:8px 0 16px }
+.report-filters .field span { font-size:12px; font-weight:600 }
+.report-filters input,.report-filters select { width:100%; min-height:42px; border:1px solid #dfe5ee; border-radius:9px; padding:10px 12px; color:#243247; background:#fff }
+.report-filters>button { margin-bottom:16px; min-height:42px }
+.report-summary { display:flex; align-items:center; flex-wrap:wrap; gap:12px; margin:14px 0; padding:14px; border-radius:10px; background:#f6f8fc; color:#65738a; font-size:13px }
+.report-summary strong { margin-left:auto; color:#17243b; font-size:18px }
+@media(max-width:800px) { .report-grid { grid-template-columns:1fr } }
+@media(max-width:560px) { .report-filters .field { min-width:calc(50% - 6px) } .report-filters>button { width:100% } .report-summary strong { width:100%; margin-left:0 } }
+
 .sidebar .brand {
   padding:0 5px 25px
 }
@@ -978,6 +1051,8 @@ button {
   padding:14px 0 0
 }
 
+.account-trigger { justify-content:center }
+.account-caret { display:none }
 .main {
   margin-left:64px
 }

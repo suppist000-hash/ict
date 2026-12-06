@@ -9,6 +9,8 @@ const lineTable = order => table(['Mặt hàng', 'SL', 'Đơn giá', 'Thành ti�
 function orderDetails(order) {
   return [note(order.orderNumber + ' · ' + dateTime(order.createdAt)),
     note('Khách: ' + (order.customerName ?? (order.customerId ? 'Khách đã lưu' : 'Vãng lai'))),
+    note('Trạng thái: ' + (order.status === 'CANCELLED' ? 'Đã hủy' : 'Hoàn tất')),
+    ...(order.status === 'CANCELLED' && order.cancellationReason ? [note('Lý do hủy: ' + order.cancellationReason)] : []),
     note('Thanh toán: ' + payment(order.paymentMethod)), lineTable(order),
     node('p', {}, node('strong', {}, 'Tổng: ' + money(order.total)))];
 }
@@ -38,6 +40,7 @@ async function printInvoice(id, kind) {
 }
 
 function invoiceButtons(order) {
+  if (order.status === 'CANCELLED') return null;
   return node('div', { className: 'actions' },
     action('In A4', () => printInvoice(order._id, 'a4')),
     action('In khổ 80 mm', () => printInvoice(order._id, 'receipt')));
@@ -144,21 +147,79 @@ export async function checkout() {
     node('div', { className: 'controls' }, productPicker, add), sale, receipt);
 }
 
+async function orderEditor(order, onSaved) {
+  const [customerResult, products] = await Promise.all([
+    api('/customers?page=1&limit=100&active=true'), api('/products'),
+  ]);
+  const lines = order.items.map(item => ({ productId: item.productId, name: item.name, sku: item.sku, price: item.price, quantity: item.quantity }));
+  const customerOptions = [['__keep__', order.customerId ? `Giữ khách hiện tại · ${order.customerName || 'Khách đã lưu'}` : 'Giữ khách vãng lai'], ['', 'Khách vãng lai'], ...customerResult.items.map(customer => [customer._id, customer.name + ' · ' + customer.phone])];
+  const customerPicker = choice('Khách hàng', 'customerId', customerOptions, '__keep__');
+  const paymentPicker = choice('Phương thức thanh toán', 'paymentMethod', Object.entries(paymentNames), order.paymentMethod);
+  const lineRows = node('div');
+  const productPicker = choice('Thêm sản phẩm', 'newProduct', [['', 'Chọn sản phẩm'], ...products.filter(product => product.active !== false).map(product => [product._id, product.name + ' · ' + product.sku])]);
+  function renderLines() {
+    lineRows.replaceChildren(...lines.map((item, index) => {
+      const qty = field(item.name + ' · ' + item.sku + ' (0 để bỏ dòng)', 'quantity_' + index, { type: 'number', min: 0, step: 1, required: true, value: item.quantity });
+      return node('div', { className: 'controls' }, qty, action('Bỏ dòng', () => { lines.splice(index, 1); renderLines(); }));
+    }));
+  }
+  renderLines();
+  const addProduct = action('Thêm mặt hàng', () => {
+    const product = products.find(item => item._id === productPicker.querySelector('select').value);
+    if (!product) return;
+    const line = lines.find(item => item.productId === product._id);
+    if (line) line.quantity += 1;
+    else lines.push({ productId: product._id, name: product.name, sku: product.sku, price: product.price, quantity: 1 });
+    renderLines();
+  });
+  return form([customerPicker, paymentPicker, lineRows, node('div', { className: 'controls' }, productPicker, addProduct)], 'Lưu thay đổi', async (data, editor) => {
+    const items = lines.map((item, index) => ({ productId: item.productId, quantity: Number(data['quantity_' + index]) })).filter(item => item.quantity > 0);
+    if (!items.length) throw new Error('Đơn cần ít nhất một mặt hàng.');
+    const body = { paymentMethod: data.paymentMethod, items };
+    if (data.customerId !== '__keep__') body.customerId = data.customerId || null;
+    await api('/orders/' + order._id, { method: 'PATCH', body });
+    await onSaved();
+  });
+}
+
 export async function orders() {
   const list = node('div');
   const pager = node('div', { className: 'actions' });
   const details = node('section', { id: 'order-details' });
   let filters = {};
+  let currentPage = 1;
   let version = 0;
+
+  async function showDetails(id) {
+    const order = await api('/orders/' + id);
+    const cancelled = order.status === 'CANCELLED';
+    const actions = cancelled ? [] : [invoiceButtons(order)];
+    if (owner() && !cancelled) {
+      actions.push(action('Sửa đơn', async () => {
+        details.replaceChildren(node('h3', {}, 'Sửa đơn ' + order.orderNumber), await orderEditor(order, async () => {
+          await load(currentPage);
+          await showDetails(id);
+          notify('Đã cập nhật đơn và điều chỉnh tồn kho.');
+        }));
+      }), action('Hủy đơn', async () => {
+        const reason = window.prompt('Lý do hủy đơn (có thể để trống):', '');
+        if (reason === null) return;
+        await api('/orders/' + id + '/cancel', { method: 'POST', body: { reason } });
+        await load(currentPage);
+        await showDetails(id);
+        notify('Đã hủy đơn và hoàn tồn kho.');
+      }));
+    }
+    details.replaceChildren(node('h3', {}, 'Chi tiết đơn'), ...orderDetails(order), ...actions);
+  }
+
   async function load(page) {
+    currentPage = page;
     const current = ++version;
     const data = await api('/orders' + query({ ...filters, page }));
     if (current !== version) return;
     list.replaceChildren(renderTable(['Mã đơn', 'Ngày', 'Khách', 'Thanh toán', 'Tổng'], data.items.map(order => [
-      action(order.orderNumber, async () => {
-        const record = await api('/orders/' + order._id);
-        details.replaceChildren(node('h3', {}, 'Chi tiết đơn'), ...orderDetails(record), invoiceButtons(record));
-      }),
+      action(order.orderNumber, () => showDetails(order._id)),
       dateTime(order.createdAt), order.customerName ?? (order.customerId ? 'Khách đã lưu' : 'Vãng lai'),
       payment(order.paymentMethod), money(order.total),
     ]), 'Không tìm thấy đơn.'));
@@ -169,7 +230,8 @@ export async function orders() {
   }
   const search = form([field('Mã đơn', 'number', { maxlength: 80 }),
     field('Tên khách', 'customer', { maxlength: 120 }),
-    field('Từ ngày', 'from', { type: 'date' }), field('Đến ngày', 'to', { type: 'date' })], 'Tìm đơn', async data => {
+    field('Từ ngày', 'from', { type: 'date' }), field('Đến ngày', 'to', { type: 'date' }),
+    choice('Trạng thái', 'status', [['all', 'Mọi trạng thái'], ['COMPLETED', 'Hoàn tất'], ['CANCELLED', 'Đã hủy']], 'all')], 'Tìm đơn', async data => {
     filters = data;
     details.replaceChildren();
     await load(1);
