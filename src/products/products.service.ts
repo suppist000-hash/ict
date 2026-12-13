@@ -1,7 +1,7 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { FilterQuery, Model } from 'mongoose';
-import { accentInsensitiveSearch, isDuplicate, literalSearch, mongoId } from '../common/database';
+import { isDuplicate, literalSearch, mongoId } from '../common/database';
 import { CategoriesService } from './categories.service';
 import { categoryCollation } from './category.schema';
 import { Product } from './product.schema';
@@ -45,7 +45,7 @@ export class ProductsService {
     if (query.recordStatus !== 'DELETED') filter.active = query.active === 'false' ? false : { $ne: false };
     if (query.category) filter.category = query.category;
     if (query.search?.trim()) {
-      const match = accentInsensitiveSearch(query.search.trim());
+      const match = literalSearch(query.search.trim());
       filter.$or = [{ name: match }, { sku: match }];
     }
     const threshold = { $ifNull: ['$lowStockThreshold', 5] };

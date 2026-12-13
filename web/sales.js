@@ -1,5 +1,5 @@
-import { action, api, choice, dateTime, field, form, liveFilter, money, node, note, notify, panel, paymentNames, post, query, renderTable, safe, table } from './ui.js?v=7';
-import { customerForm } from './inventory.js?v=7';
+import { action, api, choice, dateTime, field, form, money, node, note, notify, panel, paymentNames, post, query, renderTable, safe, table } from './ui.js';
+import { customerForm } from './inventory.js';
 
 const paymentOptions = [['', 'Chọn phương thức'], ...Object.entries(paymentNames)];
 const payment = value => paymentNames[value] ?? 'Chưa ghi nhận';
@@ -236,11 +236,6 @@ export async function orders() {
     details.replaceChildren();
     await load(1);
   });
-  liveFilter(search, safe(async data => {
-    filters = data;
-    details.replaceChildren();
-    await load(1);
-  }));
   await load(1);
   return panel('Danh sách đơn hàng', search, list, pager, details);
 }
