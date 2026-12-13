@@ -93,6 +93,23 @@ export function form(fields, label, onSubmit) {
   return form;
 }
 
+export function liveFilter(form, onChange) {
+  let timer;
+  const schedule = () => {
+    clearTimeout(timer);
+    timer = setTimeout(async () => {
+      try { await onChange(Object.fromEntries(new FormData(form))); }
+      catch (error) { notify(error.message, true); }
+    }, 100);
+  };
+  form.addEventListener('input', event => {
+    if (event.target instanceof HTMLInputElement && !event.isComposing) schedule();
+  });
+  form.addEventListener('compositionstart', () => clearTimeout(timer));
+  form.addEventListener('compositionend', schedule);
+  form.addEventListener('change', schedule);
+}
+
 export function table(headers, rows) {
   return node('div', { className: 'table-scroll' }, node('table', {},
     node('thead', {}, node('tr', {}, headers.map(title => node('th', { scope: 'col' }, title)))),

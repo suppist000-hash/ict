@@ -1,7 +1,7 @@
 import { ConflictException, Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
-import { isDuplicate, literalSearch, mongoId } from '../common/database';
+import { accentInsensitiveSearch, isDuplicate, literalSearch, mongoId } from '../common/database';
 import { Customer } from './customer.schema';
 import { CustomerDto, CustomerQueryDto, UpdateCustomerDto } from './customer.dto';
 import { Order } from '../orders/order.schema';
@@ -34,7 +34,7 @@ export class CustomersService implements OnModuleInit {
     if (query.active === 'false') filter.active = false;
     if (query.active === 'all') delete filter.active;
     if (query.search?.trim()) {
-      const match = literalSearch(query.search.trim());
+      const match = accentInsensitiveSearch(query.search.trim());
       filter.$or = [{ name: match }, { phone: match }, { email: match }];
     }
     let find = this.customers.find(filter).sort({ name: 1, _id: 1 });

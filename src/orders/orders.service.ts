@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { FilterQuery, Model, Types } from 'mongoose';
-import { literalSearch, mongoId } from '../common/database';
+import { accentInsensitiveSearch, literalSearch, mongoId } from '../common/database';
 import { addDays, dateBoundary } from '../common/local-date';
 import { Customer } from '../customers/customer.schema';
 import { StockService } from '../products/stock.service';
@@ -258,7 +258,7 @@ export class OrdersService {
     }
     const customer = query.customer?.trim();
     if (customer) {
-      const match = literalSearch(customer);
+      const match = accentInsensitiveSearch(customer);
       const ids = await this.customers.find({ name: match }).distinct('_id');
       clauses.push({ $or: [{ customerName: match }, { customerId: { $in: ids.map(String) } }] });
     }
