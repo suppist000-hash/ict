@@ -1,5 +1,5 @@
 import { Transform, Type } from 'class-transformer';
-import { IsEmail, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Max, MaxLength, Min, ValidateIf } from 'class-validator';
+import { IsEmail, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateIf } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 
 function trim({ value }: { value: unknown }) {
@@ -18,6 +18,7 @@ export class CustomerDto {
   @Transform(trim)
   @IsString()
   @IsNotEmpty()
+  @Matches(/^\d+$/, { message: 'phone must contain digits only' })
   @MaxLength(40)
   phone!: string;
 

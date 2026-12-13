@@ -86,7 +86,7 @@ button {
   font-size:13px
 }
 
-.field input,.field select,.search input {
+.field input,.field select {
   width:100%;
   border:1px solid #dfe5ee;
   border-radius:9px;
@@ -96,7 +96,7 @@ button {
   color:#243247
 }
 
-.field input:focus,.field select:focus,.search input:focus {
+.field input:focus,.field select:focus {
   border-color:#6b9af6;
   box-shadow:0 0 0 3px #e8f0ff
 }
@@ -454,31 +454,11 @@ button {
   z-index:3
 }
 
-.search {
-  width:min(360px,40vw);
-  position:relative
-}
-
-.search input {
-  padding:9px 12px 9px 36px;
-  background:#f8fafc;
-  border-color:#eef1f5;
-  font-size:13px
-}
-
-.search:before {
-  content:'⌕';
-  font-size:21px;
-  position:absolute;
-  left:13px;
-  top:5px;
-  color:#8290a3
-}
-
 .top-actions {
   display:flex;
   align-items:center;
-  gap:15px
+  gap:15px;
+  margin-left:auto
 }
 
 .top-user {
@@ -1114,10 +1094,6 @@ button {
 
 .summary {
   position:static
-}
-
-.search {
-  width:min(200px,40vw)
 }
 
 .auth-form {

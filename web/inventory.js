@@ -1,4 +1,4 @@
-import { action, api, choice, dateTime, field, form, money, node, note, notify, owner, panel, post, query, renderTable, table } from './ui.js';
+import { action, api, choice, dateTime, field, form, liveFilter, money, node, note, notify, owner, panel, post, query, renderTable, table } from './ui.js?v=7';
 
 export function customerForm(existing, onSave) {
   return form([
@@ -22,9 +22,12 @@ export async function customers() {
   const editor = node('div');
   const history = node('div');
   let currentFilters = {};
+  let refreshVersion = 0;
   async function refresh(filters = currentFilters) {
     currentFilters = filters;
+    const version = ++refreshVersion;
     const records = await api('/customers' + query(filters));
+    if (version !== refreshVersion) return;
     list.replaceChildren(renderTable(['Tên', 'Điện thoại', 'Thao tác'], records.map(customer => [
       customer.name, customer.phone,
       node('div', { className: 'actions' },
@@ -56,6 +59,7 @@ export async function customers() {
   const filter = form([field('Tên hoặc số điện thoại', 'search', { maxlength: 120 }),
     ...(owner() ? [choice('Trạng thái', 'active', [['true', 'Đang hoạt động'], ['false', 'Đã ngừng hoạt động']])] : [])],
   'Tìm khách', refresh);
+  liveFilter(filter, data => refresh(data));
   const add = action('Thêm khách hàng', () => {
     editor.replaceChildren(node('h3', {}, 'Thêm khách hàng'), customerForm(null, async () => {
       editor.replaceChildren();
@@ -103,6 +107,7 @@ export async function catalogue() {
   const editor = node('div');
   const stockDetails = node('div');
   let filters = {};
+  let refreshVersion = 0;
   const categoryOptions = () => categories.map(category => [category.name, category.name]);
 
   async function openEditor(product) {
@@ -157,7 +162,9 @@ export async function catalogue() {
 
   async function refresh(data = filters) {
     filters = data;
+    const version = ++refreshVersion;
     const products = await api('/products' + query(data));
+    if (version !== refreshVersion) return;
     const rows = products.map(product => {
       const deleted = product.recordStatus === 'DELETED';
       const actions = deleted ? [] : [action('Xem kho', () => showStock(product))];
@@ -185,6 +192,7 @@ export async function catalogue() {
     choice('Danh mục lọc', 'category', [['', 'Tất cả'], ...categoryOptions()]),
     choice('Tồn kho', 'status', [['', 'Tất cả'], ['Current', 'Current'], ['Low', 'Low'], ['Out', 'Out']]),
     ...(owner() ? [choice('Trạng thái bản ghi', 'recordStatus', [['ACTIVE', 'Đang lưu'], ['DELETED', 'Đã xóa']])] : [])], 'Lọc sản phẩm', refresh);
+  liveFilter(filter, data => refresh(data));
   await refresh();
   return panel('Sản phẩm và tồn kho', filter, owner() ? action('Thêm sản phẩm', () => openEditor()) : null, editor, list, stockDetails);
 }
