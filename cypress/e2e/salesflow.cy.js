@@ -84,7 +84,13 @@ describe('Salesflow frontend regressions', () => {
     cy.get('#revenueReportForm select[name=period]').select('month');
     cy.wait('@revenue').its('response.body.period').should('equal', 'month');
     cy.get('#revenueReportForm select[name=period]').should('have.value', 'month');
-    cy.get('#topProductsForm select[name=period]').select('30d');
-    cy.get('#topProductsForm select[name=period]').should('have.value', '30d');
+    const topPeriod = '#topProductsForm select[name=period]';
+    const topDates = '#topProductsForm input[type=date]';
+    cy.get(topPeriod).should('have.value', '7d');
+    cy.get(topDates).should('not.be.visible').and('be.disabled');
+    cy.get(topPeriod).select('custom');
+    cy.get(topDates).should('be.visible').and('be.enabled');
+    cy.get(topPeriod).select('30d');
+    cy.get(topDates).should('not.be.visible').and('be.disabled');
   });
 });

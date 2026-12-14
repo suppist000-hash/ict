@@ -168,7 +168,9 @@ function bindReportForms() {
   if (top) {
     const syncRange = () => {
       const custom = top.elements.period.value === 'custom';
-      top.querySelectorAll('[data-custom-range] input').forEach(input => {
+      top.querySelectorAll('[data-custom-range]').forEach(field => {
+        field.hidden = !custom;
+        const input = field.querySelector('input');
         input.disabled = !custom;
         input.required = custom;
       });

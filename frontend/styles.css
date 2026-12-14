@@ -81,6 +81,10 @@ button {
   margin:16px 0
 }
 
+#topProductsForm [data-custom-range][hidden] {
+  display:none
+}
+
 .field label {
   font-weight:600;
   font-size:13px
