@@ -41,6 +41,14 @@ export class AuthController {
   deleteStaff(@Param('id') id: string) {
     return this.authService.deleteStaff(id);
   }
+  @Post('staff/:id/deactivate')
+  @HttpCode(204)
+  @ApiBearerAuth()
+  @OwnerOnly()
+  @UseGuards(JwtGuard)
+  deactivateStaff(@Param('id') id: string) {
+    return this.authService.deactivateStaff(id);
+  }
   @Post('staff/:id/reset-password')
   @HttpCode(204)
   @ApiBearerAuth()

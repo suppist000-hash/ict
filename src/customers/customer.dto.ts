@@ -1,5 +1,5 @@
 import { Transform, Type } from 'class-transformer';
-import { IsEmail, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateIf } from 'class-validator';
+import { IsBoolean, IsEmail, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateIf } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 
 function trim({ value }: { value: unknown }) {
@@ -37,6 +37,12 @@ export class CustomerDto {
 }
 
 export class UpdateCustomerDto extends PartialType(CustomerDto, { skipNullProperties: false }) {}
+
+export class CustomerStatusDto {
+  @ApiProperty()
+  @IsBoolean()
+  active!: boolean;
+}
 
 export class CustomerQueryDto {
   @ApiPropertyOptional({ description: 'Partial search by name or phone', maxLength: 120 })

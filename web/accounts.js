@@ -34,13 +34,13 @@ export async function staff() {
           }));
           edit.querySelector('input').focus();
         }) : null,
-        action('Xóa', async () => {
-          if (!window.confirm('Xóa vĩnh viễn tài khoản ' + user.name + '? Phiên đăng nhập hiện tại sẽ bị thu hồi.')) return;
-          await api('/auth/staff/' + user._id, { method: 'DELETE' });
+        user.active ? action('Vô hiệu hóa', async () => {
+          if (!window.confirm('Vô hiệu hóa tài khoản ' + user.name + '? Phiên đăng nhập hiện tại sẽ bị thu hồi.')) return;
+          await post('/auth/staff/' + user._id + '/deactivate');
           edit.replaceChildren();
           await refresh();
-          notify('Đã xóa tài khoản nhân viên.');
-        })),
+          notify('Đã vô hiệu hóa tài khoản nhân viên.');
+        }) : null),
     ])));
   }
   const create = form([

@@ -1,9 +1,9 @@
-import { action, api, choice, dateTime, field, form, liveFilter, money, node, note, notify, owner, panel, post, query, renderTable, table } from './ui.js?v=7';
+import { action, api, choice, dateTime, field, form, liveFilter, money, node, note, notify, owner, panel, post, query, renderTable, table } from './ui.js';
 
 export function customerForm(existing, onSave) {
   return form([
     field('Tên khách', 'name', { required: true, maxlength: 120, value: existing?.name ?? '' }),
-    field('Số điện thoại', 'phone', { type: 'tel', required: true, maxlength: 40, value: existing?.phone ?? '' }),
+    field('Số điện thoại', 'phone', { type: 'tel', inputmode: 'numeric', pattern: '[0-9]+', required: true, maxlength: 40, value: existing?.phone ?? '' }),
     field('Email khách', 'email', { type: 'email', value: existing?.email ?? '' }),
     field('Địa chỉ', 'address', { value: existing?.address ?? '' }),
   ], 'Lưu khách hàng', async (body, editor) => {
@@ -47,17 +47,17 @@ export async function customers() {
               order.items.map(item => item.name + ' × ' + item.quantity).join(', '), money(order.total),
             ])));
         }) : null,
-        owner() ? action('Xóa khách', async () => {
-          if (!window.confirm('Xóa vĩnh viễn hồ sơ khách ' + customer.name + '? Đơn hàng cũ vẫn được giữ.')) return;
-          await api('/customers/' + customer._id, { method: 'DELETE' });
+        owner() ? action(customer.active === false ? 'Hiện khi bán hàng' : 'Ẩn khỏi bán hàng', async () => {
+          const active = customer.active === false;
+          await api('/customers/' + customer._id + '/status', { method: 'PATCH', body: { active } });
           editor.replaceChildren();
           await refresh();
-          notify('Đã xóa hồ sơ khách hàng.');
+          notify(active ? 'Hồ sơ đã hiện lại khi bán hàng.' : 'Hồ sơ đã ẩn khỏi bán hàng.');
         }) : null),
     ])));
   }
   const filter = form([field('Tên hoặc số điện thoại', 'search', { maxlength: 120 }),
-    ...(owner() ? [choice('Trạng thái', 'active', [['true', 'Đang hoạt động'], ['false', 'Đã ngừng hoạt động']])] : [])],
+    ...(owner() ? [choice('Trạng thái hồ sơ', 'active', [['true', 'Hồ sơ đang dùng'], ['false', 'Đã ẩn khỏi bán hàng'], ['all', 'Tất cả hồ sơ']])] : [])],
   'Tìm khách', refresh);
   liveFilter(filter, data => refresh(data));
   const add = action('Thêm khách hàng', () => {
@@ -181,9 +181,9 @@ export async function catalogue() {
           await refresh();
         }));
       const fields = [product.name, product.sku, product.category, money(product.price),
-        money(product.quantity), deleted ? 'Đã xóa' : product.lowStockAlert ? 'Low · Sắp hết' : product.status,
+        money(product.quantity), deleted ? 'Đã xóa' : product.lowStockAlert ? 'Low · Sắp hết' : product.status === 'Out' ? 'Out · Hết hàng' : product.status,
         node('div', { className: 'actions' }, actions)];
-      return node('tr', { className: product.lowStockAlert ? 'low' : '' }, fields.map(value => node('td', {}, value)));
+      return node('tr', { className: product.lowStockAlert || product.status === 'Out' ? 'low' : '' }, fields.map(value => node('td', {}, value)));
     });
     list.replaceChildren(rows.length ? table(['Sản phẩm', 'SKU', 'Danh mục', 'Giá', 'Tồn', 'Trạng thái', 'Thao tác'], rows) : note('Không tìm thấy sản phẩm.'));
   }

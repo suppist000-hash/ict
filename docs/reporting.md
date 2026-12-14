@@ -31,7 +31,7 @@ Các điểm sau là ước lượng cho báo cáo khóa học, chờ nhóm xác
 | US-21 | 2 | Mật khẩu hiện tại đúng, mật khẩu mới từ 8 ký tự, mật khẩu mới đăng nhập được. |
 | US-23 | 2 | Đơn mới cần một trong ba phương thức. Danh sách, chi tiết và hóa đơn hiển thị phương thức. |
 | US-24 | 3 | Chọn 7 ngày, 30 ngày hoặc tùy chỉnh. Tối đa 5 mặt hàng đã bán và hiện số lượng, doanh thu. |
-| US-25 | 2 | Chỉ Owner xóa hồ sơ khách. Đơn cũ vẫn giữ dữ liệu lịch sử và checkout từ chối ID khách đã xóa. |
-| US-26 | 3 | Chỉ Owner quản lý Staff. Tạo, đặt lại mật khẩu tạm và xóa tài khoản cùng phiên đăng nhập. |
+| US-25 | 2 | Chỉ Owner ẩn hoặc hiện hồ sơ khách khi bán hàng. Lịch sử và đơn cũ vẫn truy cập được. |
+| US-26 | 3 | Chỉ Owner quản lý Staff. Tạo, đặt lại mật khẩu tạm và vô hiệu hóa tài khoản để thu hồi phiên đăng nhập. |
 | EN-09 | 2 | Owner và Staff thật chạy UAT. Ghi kết quả, diễn tập demo và ký duyệt của PO. |
 | EN-10 | 3 | Đạt regression, dashboard/báo cáo dưới 3 giây trên mẫu, duyệt UI và xử lý lỗi Critical/High còn mở. |

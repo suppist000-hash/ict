@@ -126,6 +126,16 @@ export class AuthService implements OnModuleInit {
       mustChangePassword: user.mustChangePassword === true,
     }));
   }
+  async deactivateStaff(id: string) {
+    const staffId = mongoId(id);
+    await this.users.db.transaction(async session => {
+      const result = await this.users.updateOne(
+        { _id: staffId, role: 'Staff' }, { $set: { active: false } }, { session },
+      );
+      if (!result.matchedCount) throw new NotFoundException('Staff account not found');
+      await this.sessions.deleteMany({ userId: staffId }, { session });
+    });
+  }
   async deleteStaff(id: string) {
     const staffId = mongoId(id);
     await this.users.db.transaction(async session => {

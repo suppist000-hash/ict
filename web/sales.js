@@ -1,5 +1,5 @@
-import { action, api, choice, dateTime, field, form, liveFilter, money, node, note, notify, panel, paymentNames, post, query, renderTable, safe, table } from './ui.js?v=7';
-import { customerForm } from './inventory.js?v=7';
+import { action, api, choice, dateTime, field, form, liveFilter, money, node, note, notify, owner, panel, paymentNames, post, query, renderTable, safe, table } from './ui.js';
+import { customerForm } from './inventory.js';
 
 const paymentOptions = [['', 'Chọn phương thức'], ...Object.entries(paymentNames)];
 const payment = value => paymentNames[value] ?? 'Chưa ghi nhận';
@@ -189,9 +189,12 @@ export async function orders() {
   let filters = {};
   let currentPage = 1;
   let version = 0;
+  let detailsVersion = 0;
 
   async function showDetails(id) {
+    const current = ++detailsVersion;
     const order = await api('/orders/' + id);
+    if (current !== detailsVersion) return;
     const cancelled = order.status === 'CANCELLED';
     const actions = cancelled ? [] : [invoiceButtons(order)];
     if (owner() && !cancelled) {
@@ -224,23 +227,25 @@ export async function orders() {
       payment(order.paymentMethod), money(order.total),
     ]), 'Không tìm thấy đơn.'));
     const pages = Math.min(10000, Math.max(1, Math.ceil(data.total / data.limit)));
-    pager.replaceChildren(note('Trang ' + data.page + ' / ' + pages + ' · ' + data.total + ' đơn'),
+    const controls = [note('Trang ' + data.page + ' / ' + pages + ' · ' + data.total + ' đơn'),
       data.page > 1 ? action('Trang trước', () => load(data.page - 1)) : null,
-      data.page < pages ? action('Trang sau', () => load(data.page + 1)) : null);
+      data.page < pages ? action('Trang sau', () => load(data.page + 1)) : null];
+    pager.replaceChildren(...controls.filter(Boolean));
   }
+  async function applyFilters(data) {
+    if (query(data) !== query(filters)) {
+      detailsVersion++;
+      details.replaceChildren();
+    }
+    filters = data;
+    await load(1);
+  }
+
   const search = form([field('Mã đơn', 'number', { maxlength: 80 }),
     field('Tên khách', 'customer', { maxlength: 120 }),
     field('Từ ngày', 'from', { type: 'date' }), field('Đến ngày', 'to', { type: 'date' }),
-    choice('Trạng thái', 'status', [['all', 'Mọi trạng thái'], ['COMPLETED', 'Hoàn tất'], ['CANCELLED', 'Đã hủy']], 'all')], 'Tìm đơn', async data => {
-    filters = data;
-    details.replaceChildren();
-    await load(1);
-  });
-  liveFilter(search, safe(async data => {
-    filters = data;
-    details.replaceChildren();
-    await load(1);
-  }));
+    choice('Trạng thái', 'status', [['all', 'Mọi trạng thái'], ['COMPLETED', 'Hoàn tất'], ['CANCELLED', 'Đã hủy']], 'all')], 'Tìm đơn', applyFilters);
+  liveFilter(search, applyFilters);
   await load(1);
   return panel('Danh sách đơn hàng', search, list, pager, details);
 }

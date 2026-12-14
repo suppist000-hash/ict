@@ -108,6 +108,7 @@ export function liveFilter(form, onChange) {
   form.addEventListener('compositionstart', () => clearTimeout(timer));
   form.addEventListener('compositionend', schedule);
   form.addEventListener('change', schedule);
+  form.addEventListener('submit', () => clearTimeout(timer), { capture: true });
 }
 
 export function table(headers, rows) {

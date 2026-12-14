@@ -1,7 +1,7 @@
-import { action, api, field, form, node, note, notify, owner, panel, post, safe, session } from './ui.js?v=7';
+import { action, api, field, form, node, note, notify, owner, panel, post, safe, session } from './ui.js';
 import { dashboard, reports } from './reports.js';
-import { checkout, orders } from './sales.js?v=7';
-import { catalogue, categories, customers } from './inventory.js?v=7';
+import { checkout, orders } from './sales.js';
+import { catalogue, categories, customers } from './inventory.js';
 import { password, staff } from './accounts.js';
 
 const view = document.getElementById('view');

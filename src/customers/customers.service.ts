@@ -55,11 +55,8 @@ export class CustomersService implements OnModuleInit {
     } : customer;
   }
 
-  private async assertUniqueContacts(values: { phone?: string; email?: string | null }, exceptId?: string) {
+  private async assertUniqueEmail(values: { email?: string | null }, exceptId?: string) {
     const except = exceptId ? { _id: { $ne: exceptId } } : {};
-    if (values.phone !== undefined && await this.customers.exists({ phone: values.phone, ...except })) {
-      throw new ConflictException('Phone number already exists');
-    }
     if (values.email && await this.customers.exists({ email: literalSearch(values.email), ...except })) {
       throw new ConflictException('Email already exists');
     }
@@ -67,15 +64,13 @@ export class CustomersService implements OnModuleInit {
 
   async create(dto: CustomerDto) {
     try {
-      const values = { ...dto, phoneUnique: dto.phone };
+      const values = { ...dto };
       if (!values.email) delete values.email;
-      await this.assertUniqueContacts(values);
+      await this.assertUniqueEmail(values);
       const customer = await this.customers.create(values);
-      const result = customer.toObject();
-      delete result.phoneUnique;
-      return await this.withWarning(result);
+      return await this.withWarning(customer.toObject());
     } catch (error) {
-      if (isDuplicate(error)) throw new ConflictException('Phone number or email already exists');
+      if (isDuplicate(error)) throw new ConflictException('Email already exists');
       throw error;
     }
   }
@@ -91,23 +86,30 @@ export class CustomersService implements OnModuleInit {
   async update(id: string, dto: UpdateCustomerDto) {
     try {
       const customerId = mongoId(id);
-      const changes = { ...dto, ...(dto.phone !== undefined ? { phoneUnique: dto.phone } : {}) };
+      const changes = { ...dto };
       const update: Record<string, unknown> = { $set: changes };
       if (dto.email === null) {
         delete changes.email;
         update.$unset = { email: 1 };
       }
-      await this.assertUniqueContacts(changes, customerId);
-      if (changes.phoneUnique !== undefined) update.$set = { ...(update.$set as object), phoneUnique: changes.phoneUnique };
+      await this.assertUniqueEmail(changes, customerId);
       const customer = await this.customers.findByIdAndUpdate(customerId, update, {
         new: true, runValidators: true,
       }).lean();
       if (!customer) throw new NotFoundException('Customer not found');
       return await this.withWarning(customer);
     } catch (error) {
-      if (isDuplicate(error)) throw new ConflictException('Phone number or email already exists');
+      if (isDuplicate(error)) throw new ConflictException('Email already exists');
       throw error;
     }
+  }
+
+  async setActive(id: string, active: boolean) {
+    const customer = await this.customers.findByIdAndUpdate(
+      mongoId(id), { $set: { active } }, { new: true },
+    ).lean();
+    if (!customer) throw new NotFoundException('Customer not found');
+    return customer;
   }
 
   async remove(id: string) {

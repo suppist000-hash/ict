@@ -111,6 +111,7 @@ export class OrdersService {
       const order = await this.orders.findById(orderId).session(session);
       if (!order) throw new NotFoundException('Order not found');
       if (order.status === 'CANCELLED') throw new ConflictException('Cancelled orders cannot be edited');
+      const orderNumber = order.orderNumber ?? orderNumberOf(order._id as Types.ObjectId);
 
       let customerId = order.customerId;
       let customerName = order.customerName ?? null;
@@ -161,8 +162,8 @@ export class OrdersService {
           if (!difference) continue;
           const changed = await this.stock.change(
             productId, -difference, difference > 0 ? 'sale' : 'adjustment', userId, session,
-            difference < 0 ? `Order edit ${order.orderNumber ?? orderNumberOf(order._id as Types.ObjectId)}` : null,
-            order.orderNumber,
+            difference < 0 ? `Order edit ${orderNumber}` : null,
+            orderNumber,
           );
           changedProducts.set(productId, changed);
         }
@@ -248,20 +249,24 @@ export class OrdersService {
     if (query.status === 'COMPLETED') clauses.push({ $or: [{ status: 'COMPLETED' }, { status: { $exists: false } }] });
     if (query.status === 'CANCELLED') clauses.push({ status: 'CANCELLED' });
     if (!query.status || query.status === 'all') clauses.push({ $or: [{ status: { $in: ['COMPLETED', 'CANCELLED'] } }, { status: { $exists: false } }] });
-    const number = query.number?.trim();
-    if (number) {
-      const match = literalSearch(number);
-      clauses.push({ $or: [
+    const numberMatches = (term: string): FilterQuery<Order>[] => {
+      const match = literalSearch(term);
+      return [
         { orderNumber: match },
         { orderNumber: { $exists: false }, $expr: { $regexMatch: { input: { $concat: ['SO-', { $toString: '$_id' }] }, regex: match } } },
-      ] });
-    }
-    const customer = query.customer?.trim();
-    if (customer) {
-      const match = accentInsensitiveSearch(customer);
+      ];
+    };
+    const customerMatches = async (term: string): Promise<FilterQuery<Order>[]> => {
+      const match = accentInsensitiveSearch(term);
       const ids = await this.customers.find({ name: match }).distinct('_id');
-      clauses.push({ $or: [{ customerName: match }, { customerId: { $in: ids.map(String) } }] });
-    }
+      return [{ customerName: match }, { customerId: { $in: ids.map(String) } }];
+    };
+    const number = query.number?.trim();
+    const customer = query.customer?.trim();
+    const search = query.search?.trim();
+    if (number) clauses.push({ $or: numberMatches(number) });
+    if (customer) clauses.push({ $or: await customerMatches(customer) });
+    if (search) clauses.push({ $or: [...numberMatches(search), ...await customerMatches(search)] });
     if (clauses.length) filter.$and = clauses;
     const [orders, total] = await Promise.all([
       this.orders.find(filter).select('-items').sort({ createdAt: -1, _id: -1 }).skip((page - 1) * limit).limit(limit).lean(),
@@ -269,7 +274,7 @@ export class OrdersService {
     ]);
     const names = await this.customerNames(orders);
     return {
-      page, limit, total,
+      page, limit, total, totalPages: Math.ceil(total / limit),
       items: orders.map(order => summary(order, order.customerName ?? names.get(order.customerId ?? '') ?? null)),
     };
   }

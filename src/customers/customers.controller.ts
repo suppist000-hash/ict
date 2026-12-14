@@ -13,7 +13,7 @@ import {
 import { AuthenticatedUser, CurrentUser, JwtGuard } from '../auth/jwt.guard';
 import { OwnerOnly } from '../auth/owner.guard';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { CustomerDto, CustomerQueryDto, UpdateCustomerDto } from './customer.dto';
+import { CustomerDto, CustomerQueryDto, CustomerStatusDto, UpdateCustomerDto } from './customer.dto';
 import { CustomersService } from './customers.service';
 @ApiTags('Customers')
 @ApiBearerAuth()
@@ -39,6 +39,11 @@ export class CustomersController {
   @Patch(':id')
   update(@Param('id') id: string, @Body() dto: UpdateCustomerDto) {
     return this.customersService.update(id, dto);
+  }
+  @Patch(':id/status')
+  @OwnerOnly()
+  setStatus(@Param('id') id: string, @Body() dto: CustomerStatusDto) {
+    return this.customersService.setActive(id, dto.active);
   }
   @Delete(':id')
   @ApiOperation({ summary: 'Permanently delete a customer profile while preserving existing orders' })

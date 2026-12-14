@@ -3,6 +3,12 @@ import { Type } from 'class-transformer';
 import { IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 
 export class OrderQueryDto {
+  @ApiPropertyOptional({ description: 'Partial order number or customer name' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  search?: string;
+
   @ApiPropertyOptional({ example: 'SO-' })
   @IsOptional()
   @IsString()
