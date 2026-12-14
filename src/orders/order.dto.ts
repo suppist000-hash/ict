@@ -1,6 +1,6 @@
 import { Type } from 'class-transformer';
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsIn } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
+import { IsIn, IsString, MaxLength } from 'class-validator';
 import { PaymentMethod, paymentMethods } from './payment';
 import {
   IsArray,
@@ -41,4 +41,14 @@ export class OrderDto {
   @ValidateNested({ each: true })
   @Type(() => ItemDto)
   items!: ItemDto[];
+}
+
+export class UpdateOrderDto extends PartialType(OrderDto) {}
+
+export class CancelOrderDto {
+  @ApiPropertyOptional({ maxLength: 500, example: 'Customer changed their mind' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  reason?: string;
 }

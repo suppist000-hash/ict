@@ -27,7 +27,7 @@ export class ReportsService {
 
   private stockGroups() {
     return this.products.aggregate<StockGroup>([
-      { $match: { active: { $ne: false } } },
+      { $match: { active: { $ne: false }, recordStatus: { $ne: 'DELETED' } } },
       { $group: {
         _id: '$category',
         quantity: { $sum: '$quantity' },

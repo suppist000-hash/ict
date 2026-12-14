@@ -1,5 +1,5 @@
 import { Transform, Type } from 'class-transformer';
-import { IsBoolean, IsEmail, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Max, MaxLength, Min, ValidateIf } from 'class-validator';
+import { IsBoolean, IsEmail, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateIf } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 
 function trim({ value }: { value: unknown }) {
@@ -18,11 +18,12 @@ export class CustomerDto {
   @Transform(trim)
   @IsString()
   @IsNotEmpty()
+  @Matches(/^\d+$/, { message: 'phone must contain digits only' })
   @MaxLength(40)
   phone!: string;
 
   @ApiPropertyOptional({ example: 'an@example.com', format: 'email' })
-  @Transform(({ value }) => typeof value === 'string' ? value.trim() || null : value)
+  @Transform(({ value }) => typeof value === 'string' ? value.trim().toLowerCase() || null : value)
   @ValidateIf((_, value) => value !== undefined && value !== null)
   @IsEmail()
   email?: string | null;
@@ -35,11 +36,12 @@ export class CustomerDto {
   address?: string;
 }
 
-export class UpdateCustomerDto extends PartialType(CustomerDto, { skipNullProperties: false }) {
-  @ApiPropertyOptional({ description: 'Set false to deactivate or true to reactivate a customer' })
-  @IsOptional()
+export class UpdateCustomerDto extends PartialType(CustomerDto, { skipNullProperties: false }) {}
+
+export class CustomerStatusDto {
+  @ApiProperty()
   @IsBoolean()
-  active?: boolean;
+  active!: boolean;
 }
 
 export class CustomerQueryDto {
@@ -48,11 +50,6 @@ export class CustomerQueryDto {
   @IsString()
   @MaxLength(120)
   search?: string;
-  @ApiPropertyOptional({ enum: ['true', 'false'], description: 'Only Owner can list inactive customers' })
-  @IsOptional()
-  @IsIn(['true', 'false'])
-  active?: 'true' | 'false';
-
   @ApiPropertyOptional({ minimum: 1, default: 1 })
   @IsOptional()
   @Type(() => Number)
@@ -68,7 +65,7 @@ export class CustomerQueryDto {
   @Max(100)
   limit?: number;
 
-  @ApiPropertyOptional({ enum: ['true', 'false', 'all'], description: 'Optional status filter; omitted returns all customers' })
+  @ApiPropertyOptional({ enum: ['true', 'false', 'all'], description: 'Only Owner may query inactive or all customers; omitted returns active customers' })
   @IsOptional()
   @IsIn(['true', 'false', 'all'])
   active?: 'true' | 'false' | 'all';

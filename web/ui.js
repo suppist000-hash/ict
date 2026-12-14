@@ -59,7 +59,18 @@ export function action(label, handler, primary = false) {
 }
 
 export function field(label, name, attributes = {}) {
-  return node('label', {}, label, node('input', { name, ...attributes }));
+  const input = node('input', { name, ...attributes });
+  if (attributes.type !== 'password') return node('label', {}, label, input);
+  const toggle = node('button', { type: 'button', className: 'password-visibility', 'aria-label': 'Hiện mật khẩu', 'aria-pressed': 'false' }, 'Hiện');
+  toggle.addEventListener('click', () => {
+    const visible = input.type === 'password';
+    input.type = visible ? 'text' : 'password';
+    toggle.textContent = visible ? 'Ẩn' : 'Hiện';
+    toggle.setAttribute('aria-label', visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu');
+    toggle.setAttribute('aria-pressed', String(visible));
+    input.focus();
+  });
+  return node('label', {}, label, node('span', { className: 'password-control' }, input, toggle));
 }
 
 export function choice(label, name, options, value) {
@@ -80,6 +91,24 @@ export function form(fields, label, onSubmit) {
     finally { submit.disabled = submit.dataset.disabled === 'true'; }
   }));
   return form;
+}
+
+export function liveFilter(form, onChange) {
+  let timer;
+  const schedule = () => {
+    clearTimeout(timer);
+    timer = setTimeout(async () => {
+      try { await onChange(Object.fromEntries(new FormData(form))); }
+      catch (error) { notify(error.message, true); }
+    }, 100);
+  };
+  form.addEventListener('input', event => {
+    if (event.target instanceof HTMLInputElement && !event.isComposing) schedule();
+  });
+  form.addEventListener('compositionstart', () => clearTimeout(timer));
+  form.addEventListener('compositionend', schedule);
+  form.addEventListener('change', schedule);
+  form.addEventListener('submit', () => clearTimeout(timer), { capture: true });
 }
 
 export function table(headers, rows) {

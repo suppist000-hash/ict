@@ -63,8 +63,8 @@ export async function dashboard() {
   ]);
   const cards = [['Tổng sản phẩm', kpis.totalProducts], ['Sản phẩm tồn thấp', kpis.lowStockItems]];
   if (isOwner) cards.push(['Doanh số hôm nay', kpis.todaySales], ['Tổng doanh thu', kpis.totalRevenue]);
-  return panel('Tổng quan', node('div', { className: 'cards' },
-    cards.map(([label, value]) => node('div', { className: 'kpi' }, label, node('strong', {}, money(value))))),
+  const counters = cards.map(([label, value]) => node('div', { className: 'kpi' }, label, node('strong', {}, money(value))));
+  return panel('Tổng quan', node('div', { className: 'cards' }, counters),
     isOwner ? node('div', { className: 'grid' }, salesChart(trend.points), stockChart(stock)) : null);
 }
 

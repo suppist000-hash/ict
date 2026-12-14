@@ -23,10 +23,12 @@ export class StockService {
     orderNumber?: string,
   ) {
     const productId = mongoId(id);
+    const returningOrderStock = quantity > 0 && type === 'adjustment' && orderNumber !== undefined;
+    const saleable = returningOrderStock ? {} : { recordStatus: { $ne: 'DELETED' }, active: { $ne: false } };
     const product = await this.products.findOneAndUpdate(
       {
         _id: productId,
-        active: { $ne: false },
+        ...saleable,
         quantity: { $gte: Math.max(0, -quantity), $lte: maxStock - Math.max(0, quantity) },
       },
       { $inc: { quantity } },
@@ -35,7 +37,8 @@ export class StockService {
     if (!product) {
       const current = await this.products.findById(productId).session(session).lean();
       if (!current) throw new NotFoundException('Product not found');
-      if (current.active === false) throw new ConflictException('Product is inactive');
+      if (!returningOrderStock && current.recordStatus === 'DELETED') throw new NotFoundException('Product not found');
+      if (!returningOrderStock && current.active === false) throw new ConflictException('Product is inactive');
       if (quantity > 0) throw new ConflictException('Stock would exceed the maximum quantity');
       throw new ConflictException({
         message: 'Insufficient stock', productId, requestedQuantity: -quantity, availableQuantity: current.quantity,

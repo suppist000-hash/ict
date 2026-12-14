@@ -27,6 +27,8 @@ export class Order {
   paymentMethod?: PaymentMethod;
   @Prop({ type: [SchemaFactory.createForClass(OrderLine)], required: true })
   items!: OrderLine[];
+  @Prop()
+  itemCount?: number;
   @Prop({ required: true })
   total!: number;
   @Prop({ default: 'COMPLETED' })
@@ -35,6 +37,14 @@ export class Order {
   orderNumber!: string;
   @Prop({ required: true })
   createdBy!: string;
+  @Prop()
+  updatedBy?: string;
+  @Prop()
+  cancelledBy?: string;
+  @Prop()
+  cancelledAt?: Date;
+  @Prop({ type: String })
+  cancellationReason?: string;
   createdAt!: Date;
 }
 export const OrderSchema = SchemaFactory.createForClass(Order);

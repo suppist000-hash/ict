@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict');
+const { resolve } = require('node:path');
 const { randomBytes, randomUUID } = require('node:crypto');
 const { MongoClient, ObjectId } = require('mongodb');
 
@@ -18,6 +19,9 @@ async function run() {
   try {
     const { createApp } = require('../dist/main');
     app = await createApp(false);
+    if (mode === 'e2e') {
+      app.useStaticAssets(resolve(__dirname, '../frontend'), { prefix: '/salesflow-test/' });
+    }
     await app.listen(0, '127.0.0.1');
     const baseUrl = await app.getUrl();
 
@@ -87,7 +91,7 @@ async function run() {
     });
     assert.ok(!result.failures, result.message);
     assert.equal(result.totalFailed, 0);
-    assert.equal(result.totalPassed, 2);
+    assert.equal(result.totalPassed, 4);
   } finally {
     try { if (app) await app.close(); }
     finally {

@@ -1,6 +1,7 @@
 import { IsIn, IsISO8601, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min, NotEquals, ValidateIf } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional, OmitType, PartialType } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
+import { productRecordStatuses } from './product.schema';
 
 export const stockStatuses = ['Current', 'Low', 'Out'] as const;
 export const maxStock = Number.MAX_SAFE_INTEGER;
@@ -62,6 +63,11 @@ export class ProductQueryDto {
   @IsOptional()
   @IsIn(['true', 'false'])
   active?: 'true' | 'false';
+
+  @ApiPropertyOptional({ enum: productRecordStatuses, description: 'Defaults to ACTIVE; DELETED is available to owners' })
+  @IsOptional()
+  @IsIn(productRecordStatuses)
+  recordStatus?: typeof productRecordStatuses[number];
 }
 
 export class ReceiveStockDto {

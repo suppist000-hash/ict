@@ -33,6 +33,15 @@ export class AuthController {
     return this.authService.listStaff();
   }
   @Delete('staff/:id')
+  @ApiOperation({ summary: 'Permanently delete a staff account and its active sessions' })
+  @HttpCode(204)
+  @ApiBearerAuth()
+  @OwnerOnly()
+  @UseGuards(JwtGuard)
+  deleteStaff(@Param('id') id: string) {
+    return this.authService.deleteStaff(id);
+  }
+  @Post('staff/:id/deactivate')
   @HttpCode(204)
   @ApiBearerAuth()
   @OwnerOnly()

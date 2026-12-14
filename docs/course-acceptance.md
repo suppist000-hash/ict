@@ -13,10 +13,10 @@
 | --- | --- |
 | Tổng quan | Owner xem bốn KPI, chọn điểm trên đường doanh số để đọc ngày và tiền, xem tỷ trọng tồn kho trong chú giải. Staff xem hai KPI về sản phẩm. |
 | Danh mục | Owner thêm, đổi tên và xóa danh mục trống. Mở trang sản phẩm để thấy tên mới trong form và bộ lọc. |
-| Sản phẩm và kho | Owner thêm, sửa hoặc ngừng bán. Tìm theo tên/SKU rồi lọc danh mục và trạng thái. Mở **Xem kho** để nhập hàng. Owner điều chỉnh có lý do và lọc lịch sử. Dòng có nhãn **Sắp hết** được tô nổi. |
-| Khách hàng | Tìm, thêm hoặc sửa. Số điện thoại trùng hiện cảnh báo khi lưu. Owner xem lịch sử và ngừng hoạt động khách. Dùng bộ lọc trạng thái để mở hồ sơ đã ngừng. |
+| Sản phẩm và kho | Owner thêm, sửa, chuyển sản phẩm vào danh sách đã xóa hoặc khôi phục. Lịch sử biến động và thông tin trong đơn cũ vẫn được giữ. Tìm theo tên/SKU rồi lọc danh mục và trạng thái. Mở **Xem kho** để nhập hàng. Owner điều chỉnh có lý do và lọc lịch sử. Tổng quan cảnh báo cả hàng **Sắp hết** và **Hết hàng**. |
+| Khách hàng | Tìm, thêm hoặc sửa. Số điện thoại trùng hiện cảnh báo khi lưu. Owner xem lịch sử, ẩn hồ sơ khỏi màn bán hàng và hiện lại khi cần. |
 | Bán hàng | Tìm khách khi gõ. Nếu rỗng, bấm **Thêm khách hàng** hoặc dùng khách vãng lai. Thêm sản phẩm, điền số lượng, chọn thanh toán, hoàn tất. Nếu thiếu hàng, sửa lượng dựa trên tồn API trả về. |
-| Đơn hàng | Lọc theo mã, tên khách hoặc ngày. Bấm mã đơn để mở chi tiết. Chọn **In A4** hoặc **In khổ 80 mm**. Với máy in cuộn, chọn giấy 80 mm trong hộp thoại in. |
+| Đơn hàng | Lọc theo mã, tên khách, ngày và trạng thái; danh sách có cả khách vãng lai. Bấm mã đơn để mở chi tiết. Owner có thể sửa hoặc hủy đơn; tồn kho phải khớp sau mỗi thao tác. Chọn **In A4** hoặc **In khổ 80 mm** cho đơn hoàn tất. |
 | Báo cáo | Owner chọn ngày/tuần/tháng và phạm vi, xem tổng, tải CSV từ bảng đang hiển thị. Chọn kỳ 7 ngày, 30 ngày hoặc tùy chỉnh cho top sản phẩm. |
 | Tài khoản | Cả hai vai trò có thể đổi mật khẩu của mình. Owner tạo, đặt lại mật khẩu tạm và vô hiệu hóa Staff tại **Nhân viên**. |
 
@@ -26,8 +26,8 @@
 2. Staff đăng nhập bằng mật khẩu tạm, đổi mật khẩu và đăng nhập lại. Nhập 5 sản phẩm vào kho.
 3. Staff thử tìm một khách chưa có, thêm khách ngay từ màn bán hàng và tạo đơn mua 2 sản phẩm bằng chuyển khoản. Kiểm tra hóa đơn hiển thị số tiền, phương thức và khổ in.
 4. Staff thử tạo đơn vượt lượng hàng còn, xác nhận đơn bị chặn và tồn giữ nguyên.
-5. Owner xem lịch sử khách, lịch sử kho, tổng quan và báo cáo. Tải CSV, kiểm tra tổng và tiếng Việt. Ngừng hoạt động khách rồi đối chiếu checkout và đơn cũ.
-6. Owner vô hiệu hóa Staff. Kiểm tra phiên của Staff bị chặn ở lần gọi API tiếp theo.
+5. Owner xem lịch sử khách, lịch sử kho, tổng quan và báo cáo. Tải CSV, kiểm tra tổng và tiếng Việt. Ẩn hồ sơ khách rồi kiểm tra màn bán hàng và lịch sử đơn cũ.
+6. Owner vô hiệu hóa Staff. Kiểm tra trạng thái tài khoản và phiên đăng nhập bị thu hồi.
 
 ## Mẫu ghi kết quả UAT và usability
 
