@@ -6,7 +6,7 @@ const { MongoClient, ObjectId } = require('mongodb');
 async function run() {
   const mode = process.argv[2];
   assert.ok(['postman', 'e2e'].includes(mode), 'Specify postman or e2e');
-  const uri = new URL(process.env.TEST_MONGO_URI || 'mongodb://127.0.0.1:27017/?directConnection=true');
+  const uri = new URL(process.env.TEST_MONGO_URI || 'mongodb://127.0.0.1:27018/?directConnection=true');
   const dbName = 'ict_acceptance_' + randomUUID().replaceAll('-', '');
   uri.pathname = '/' + dbName;
   process.env.MONGO_URI = uri.toString();
