@@ -1,10 +1,20 @@
 import { ConflictException, Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model, Types } from 'mongoose';
+import { Model, mongo } from 'mongoose';
 import { accentInsensitiveSearch, isDuplicate, literalSearch, mongoId } from '../common/database';
 import { Customer } from './customer.schema';
 import { CustomerDto, CustomerQueryDto, UpdateCustomerDto } from './customer.dto';
 import { Order } from '../orders/order.schema';
+
+const duplicatePhone = { code: 'DUPLICATE_PHONE', message: 'Phone number already exists' };
+
+function handleWriteError(error: unknown): never {
+  if (isDuplicate(error) && error instanceof mongo.MongoServerError) {
+    if (error.keyPattern?.phoneUnique) throw new ConflictException(duplicatePhone);
+    if (error.keyPattern?.email) throw new ConflictException('Email already exists');
+  }
+  throw error;
+}
 
 @Injectable()
 export class CustomersService implements OnModuleInit {
@@ -47,16 +57,12 @@ export class CustomersService implements OnModuleInit {
     return paginated ? { items, total, page, limit, totalPages: Math.ceil(total / limit) } : items;
   }
 
-  private async withWarning<T extends { _id: Types.ObjectId; phone: string }>(customer: T) {
-    const duplicate = await this.customers.exists({ phone: customer.phone, _id: { $ne: customer._id } });
-    return duplicate ? {
-      ...customer,
-      warnings: [{ code: 'DUPLICATE_PHONE', message: 'Another customer uses this phone number' }],
-    } : customer;
-  }
-
-  private async assertUniqueEmail(values: { email?: string | null }, exceptId?: string) {
+  private async assertUniqueContacts(values: UpdateCustomerDto, exceptId?: string) {
     const except = exceptId ? { _id: { $ne: exceptId } } : {};
+    // Older records lack phoneUnique. Its sparse unique index protects concurrent writes.
+    if (values.phone && await this.customers.exists({ phone: values.phone, ...except })) {
+      throw new ConflictException(duplicatePhone);
+    }
     if (values.email && await this.customers.exists({ email: literalSearch(values.email), ...except })) {
       throw new ConflictException('Email already exists');
     }
@@ -64,14 +70,13 @@ export class CustomersService implements OnModuleInit {
 
   async create(dto: CustomerDto) {
     try {
-      const values = { ...dto };
+      const values = { ...dto, phoneUnique: dto.phone };
       if (!values.email) delete values.email;
-      await this.assertUniqueEmail(values);
+      await this.assertUniqueContacts(values);
       const customer = await this.customers.create(values);
-      return await this.withWarning(customer.toObject());
+      return customer.toObject({ useProjection: true });
     } catch (error) {
-      if (isDuplicate(error)) throw new ConflictException('Email already exists');
-      throw error;
+      handleWriteError(error);
     }
   }
 
@@ -86,21 +91,20 @@ export class CustomersService implements OnModuleInit {
   async update(id: string, dto: UpdateCustomerDto) {
     try {
       const customerId = mongoId(id);
-      const changes = { ...dto };
+      const changes = { ...dto, ...(dto.phone !== undefined ? { phoneUnique: dto.phone } : {}) };
       const update: Record<string, unknown> = { $set: changes };
       if (dto.email === null) {
         delete changes.email;
         update.$unset = { email: 1 };
       }
-      await this.assertUniqueEmail(changes, customerId);
+      await this.assertUniqueContacts(changes, customerId);
       const customer = await this.customers.findByIdAndUpdate(customerId, update, {
         new: true, runValidators: true,
       }).lean();
       if (!customer) throw new NotFoundException('Customer not found');
-      return await this.withWarning(customer);
+      return customer;
     } catch (error) {
-      if (isDuplicate(error)) throw new ConflictException('Email already exists');
-      throw error;
+      handleWriteError(error);
     }
   }
 

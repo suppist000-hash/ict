@@ -25,6 +25,14 @@ describe('Salesflow frontend regressions', () => {
     cy.get('#customerForm input[name=phone]').should('match', ':invalid').clear().type('0902101234');
     cy.contains('button', 'Tạo khách hàng').click();
     cy.contains('#content td', 'Salesflow Customer').should('be.visible');
+    cy.contains('button', 'Thêm khách hàng').click();
+    cy.get('#customerForm input[name=name]').type('Another customer');
+    cy.get('#customerForm input[name=phone]').type('0902101234');
+    cy.contains('button', 'Tạo khách hàng').click();
+    cy.get('#phoneDuplicate').should('be.visible').and('contain.text', 'Salesflow Customer');
+    cy.get('#customerForm input[name=phone]').should('match', ':invalid').clear().type('0902101235');
+    cy.get('#customerForm input[name=phone]').should('match', ':valid');
+    cy.contains('#customerForm button', 'Hủy').click();
     cy.get('#newOrder').click();
     cy.get('#orderCustomerSearch').type('Salesflow Customer');
     cy.contains('#orderCustomer option', 'Salesflow Customer').invoke('val').then(id => {

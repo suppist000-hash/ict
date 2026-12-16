@@ -23,6 +23,7 @@ async function run() {
       price: 3, quantity: 1, lowStockThreshold: 2,
     });
     await db.collection('customers').createIndex({ email: 1 }, { unique: true });
+    await db.collection('customers').insertOne({ name: 'Legacy contact', phone: '0800', active: true });
     const { AppModule } = require('../dist/app.module');
     const { appValidationPipe } = require('../dist/common/validation/validation');
     app = await NestFactory.create(AppModule, { logger: ['error'], abortOnError: false });
@@ -115,20 +116,41 @@ async function run() {
     await post(201, stock + '/adjust', owner, { quantity: -1, reason: 'Damage' });
 
     const customer = await post(201, '/customers', staff, { name: 'Customer One', phone: '0901' });
+    assert.ok(!('phoneUnique' in customer));
     await post(400, '/customers', staff, { name: 'Missing phone' });
     await post(400, '/customers', staff, { name: 'Invalid phone', phone: 'abc123' });
     await expect(400, '/customers/' + customer._id, { method: 'PATCH', token: staff, body: { phone: '12-34' } });
     await post(400, '/customers', staff, { name: '  ', phone: '0903' });
-    const second = await post(201, '/customers', staff, { name: 'Customer Two', phone: '0901' });
-    assert.equal(second.warnings[0].code, 'DUPLICATE_PHONE');
+    const duplicate = await post(409, '/customers', staff, { name: 'Customer Two', phone: ' 0901 ' });
+    assert.equal(duplicate.code, 'DUPLICATE_PHONE');
+    await post(409, '/customers', owner, { name: 'New contact', phone: '0800' });
+    const second = await post(201, '/customers', staff, { name: 'Customer Two', phone: '0903' });
+    const conflict = await expect(409, '/customers/' + second._id, {
+      method: 'PATCH', token: staff, body: { phone: '0901', name: 'Rejected change' },
+    });
+    assert.equal(conflict.code, 'DUPLICATE_PHONE');
+    assert.equal((await expect(200, '/customers/' + second._id, { token: staff })).phone, '0903');
+    await expect(200, '/customers/' + second._id, {
+      method: 'PATCH', token: staff, body: { phone: '0903', email: 'two@example.test' },
+    });
+    await post(409, '/customers', staff, { name: 'Another', phone: '0904', email: 'two@example.test' });
     const edited = await expect(200, '/customers/' + second._id, {
       method: 'PATCH', token: staff, body: { phone: '0902' },
     });
     assert.equal(edited.phone, '0902');
+    assert.ok(!('phoneUnique' in edited));
     assert.equal((await expect(200, '/customers/' + second._id, { token: staff })).phone, '0902');
     assert.equal((await expect(200, '/customers?search=customer%20two', { token: staff }))[0]._id, second._id);
     assert.equal((await expect(200, '/customers?search=090', { token: staff })).length, 2);
     assert.deepEqual(await expect(200, '/customers?search=nonexistent', { token: staff }), []);
+
+    // Concurrent requests for the now released number must produce only one record.
+    const attempts = await Promise.all([owner, staff].map(token => request('/customers', {
+      method: 'POST', token, body: { name: 'Concurrent contact', phone: '0903' },
+    })));
+    assert.deepEqual(attempts.map(result => result.status).sort(), [201, 409]);
+    assert.equal(attempts.find(result => result.status === 409).data.code, 'DUPLICATE_PHONE');
+    assert.equal(await db.collection('customers').countDocuments({ phone: '0903' }), 1);
 
     await post(400, '/orders', staff, { paymentMethod: 'cash', items: [] });
     await post(400, '/orders', staff, { items: [{ productId: id, quantity: 1 }] });
@@ -206,6 +228,7 @@ async function run() {
     assert.equal((await expect(200, customerStatus, { ...hideCustomer, token: owner })).active, false);
     assert.equal((await expect(200, '/customers?active=false', { token: owner }))[0]._id, customer._id);
     assert.deepEqual(await expect(200, '/customers?search=Customer%20One', { token: staff }), []);
+    await post(409, '/customers', staff, { name: 'Hidden number', phone: '0901' });
     assert.equal((await expect(200, '/orders/customer/' + customer._id, { token: owner })).length, 2);
     await post(409, '/orders', staff, { paymentMethod: 'cash', customerId: customer._id,
       items: [{ productId: id, quantity: 1 }] });
@@ -221,6 +244,7 @@ async function run() {
     await expect(403, '/customers/' + customer._id, { method: 'DELETE', token: staff });
     await expect(200, '/customers/' + customer._id, { method: 'DELETE', token: owner });
     await expect(404, '/customers/' + customer._id, { token: owner });
+    await post(201, '/customers', staff, { name: 'Reassigned number', phone: '0901' });
     assert.deepEqual(await expect(200, '/customers?search=Customer%20One', { token: staff }), []);
     assert.deepEqual(await expect(200, '/customers?active=false', { token: owner }), []);
     assert.equal((await expect(200, '/orders/customer/' + customer._id, { token: owner })).length, 2);
