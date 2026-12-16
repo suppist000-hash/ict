@@ -8,7 +8,17 @@ const money=n => new Intl.NumberFormat('vi-VN',{ style: 'currency',currency: 'VN
 const date=v => v? new Intl.DateTimeFormat('vi-VN',{ dateStyle: 'medium' }).format(new Date(v)):'—';
 const initials=s => (s||'?').split(/\s+/).slice(-2).map(x => x[0]).join('').toUpperCase();
 const toast=(msg,centered=false) => { const t=document.querySelector('#toast'); t.innerHTML=`<span>${esc(msg)}</span><button class="toast-close" type="button" aria-label="Đóng thông báo">×</button>`; t.classList.toggle('centered',centered); t.classList.add('show'); t.querySelector('.toast-close').onclick=() => { t.classList.remove('show','centered'); clearTimeout(toast.timer); }; clearTimeout(toast.timer); toast.timer=setTimeout(() => { t.classList.remove('show','centered'); },3000); };
-async function api(path,options={}) { const headers={ 'Content-Type': 'application/json',...(state.token? { Authorization: `Bearer ${state.token}` }:{}) }; let res; try { res=await fetch(`${API}${path}`,{ ...options,headers: { ...headers,...options.headers } }); } catch { throw new Error(`Không kết nối được API tại ${API}. Hãy kiểm tra backend và cấu hình CORS.`); } const data=await res.json().catch(() => ({})); if(!res.ok) throw new Error(Array.isArray(data.message)?data.message.join(', '):(data.message||`Yêu cầu thất bại (${res.status}).`)); return data; }
+async function api(path,options={}) {
+  const headers={ 'Content-Type': 'application/json',...(state.token? { Authorization: `Bearer ${state.token}` }:{}) };
+  let res;
+  try { res=await fetch(`${API}${path}`,{ ...options,headers: { ...headers,...options.headers } }); } catch { throw new Error(`Không kết nối được API tại ${API}. Hãy kiểm tra backend và cấu hình CORS.`); }
+  const data=await res.json().catch(() => ({}));
+  if(!res.ok) {
+    const message=Array.isArray(data.message)?data.message.join(', '):(data.message||`Yêu cầu thất bại (${res.status}).`);
+    throw Object.assign(new Error(message), { code: data.code });
+  }
+  return data;
+}
 function renderLanding() {
   app.innerHTML=`<div class="landing"><header class="landing-nav"><div class="brand"><span class="brand-mark">S</span><span>salesflow</span></div><nav class="landing-actions"><button class="landing-login" id="landingLogin">Đăng nhập</button><button class="primary" id="landingRegister">Đăng ký</button></nav></header><main class="landing-main"><section class="landing-copy"><span class="landing-kicker"><i></i> QUẢN LÝ BÁN HÀNG DỄ DÀNG</span><h1>Mọi hoạt động bán hàng,<br><em>trong tầm tay.</em></h1><p>Theo dõi đơn hàng, sản phẩm và khách hàng trên một không gian làm việc rõ ràng. Tập trung vào việc phát triển cửa hàng của bạn.</p><div class="landing-cta"><button class="primary" id="heroRegister">Bắt đầu miễn phí <span>→</span></button><button class="landing-secondary" id="heroLogin">Tôi đã có tài khoản</button></div><div class="landing-proof"><div class="proof-avatars"><span>NA</span><span>MT</span><span>HL</span></div><span>Quản lý cửa hàng <b>gọn gàng hơn mỗi ngày</b></span></div></section><section class="landing-preview" aria-label="Minh họa bảng điều khiển Salesflow"><div class="preview-glow"></div><div class="preview-card"><div class="preview-top"><div><span class="preview-label">TỔNG QUAN CỬA HÀNG</span><h2>Chào mừng trở lại 👋</h2></div><span class="preview-dots">•••</span></div><div class="preview-stats"><article><span>Doanh thu</span><b>₫48.250.000</b><small>↗ 12,8% tháng này</small></article><article><span>Đơn hàng</span><b>128</b><small>↗ 8 đơn hôm nay</small></article></div><div class="preview-chart"><div class="chart-heading"><b>Hoạt động bán hàng</b><span>7 ngày qua</span></div><div class="chart-bars"><i style="--bar:38%"></i><i style="--bar:62%"></i><i style="--bar:48%"></i><i style="--bar:78%"></i><i style="--bar:56%"></i><i style="--bar:92%"></i><i style="--bar:70%"></i></div><div class="chart-days"><span>T2</span><span>T3</span><span>T4</span><span>T5</span><span>T6</span><span>T7</span><span>CN</span></div></div><div class="preview-bottom"><span><i></i> Đơn hàng mới</span><b>+ 24 đơn tuần này</b></div></div><div class="floating-note"><span>✓</span><div><b>Đơn hàng đã tạo</b><small>Cập nhật tồn kho tự động</small></div></div></section></main><footer class="landing-footer"><span>© Salesflow</span><span>Một không gian làm việc cho cửa hàng của bạn</span></footer></div>`;
   document.querySelector('#landingLogin').onclick=() => startAuth('login');
@@ -282,32 +292,63 @@ function customerModal(customer={}) {
   const form=document.querySelector('#customerForm');
   const contactFields={phone:{input:form.elements.phone,message:document.querySelector('#phoneDuplicate'),label:'Số điện thoại này'},email:{input:form.elements.customerEmail,message:document.querySelector('#emailDuplicate'),label:'Email này'}};
   const versions={phone:0,email:0},timers={};
+  function setContactError(kind, text='') {
+    const {input,message}=contactFields[kind];
+    input.setCustomValidity(text);
+    if(text) input.setAttribute('aria-invalid','true');
+    else input.removeAttribute('aria-invalid');
+    message.textContent=text;
+    message.hidden=!text;
+  }
   async function checkContact(kind) {
-    const {input,message,label}=contactFields[kind],value=input.value.trim(),version=++versions[kind];
-    if(!value){input.setCustomValidity('');input.removeAttribute('aria-invalid');message.hidden=true;message.textContent='';return false;}
-    if(kind==='phone'&&!/^\d+$/.test(value)){const text='Số điện thoại chỉ được chứa chữ số.';input.setCustomValidity(text);input.setAttribute('aria-invalid','true');message.textContent=text;message.hidden=false;return false;}
+    clearTimeout(timers[kind]);
+    const {input,label}=contactFields[kind],value=input.value.trim(),version=++versions[kind];
+    if(!value) return setContactError(kind);
+    if(kind==='phone'&&!/^\d+$/.test(value)) return setContactError(kind,'Số điện thoại chỉ được chứa chữ số.');
     try {
       const matches=await api(`/customers?search=${encodeURIComponent(value)}`);
+      if(version!==versions[kind]) return;
       const normalized=kind==='email'?value.toLowerCase():value;
       const duplicate=(Array.isArray(matches)?matches:matches.items||[]).find(record=>idOf(record)!==idOf(customer)&&(kind==='phone'?String(record.phone||'').trim()===normalized:String(record.email||'').trim().toLowerCase()===normalized));
-      if(version!==versions[kind])return false;
-      const text=duplicate?`${label} đã được dùng bởi khách hàng ${duplicate.name}.`:'';
-      input.setCustomValidity(duplicate && kind === 'email' ? text : '');
-      if(duplicate && kind === 'email')input.setAttribute('aria-invalid','true');else input.removeAttribute('aria-invalid');
-      message.textContent=text;
-      message.hidden=!text;
-      return Boolean(duplicate);
+      setContactError(kind,duplicate?`${label} đã được dùng bởi khách hàng ${duplicate.name}.`:'');
     } catch {
-      if(version===versions[kind]){input.setCustomValidity('');input.removeAttribute('aria-invalid');message.hidden=true;message.textContent='';}
-      return false;
+      if(version===versions[kind]) setContactError(kind);
     }
   }
   for(const kind of ['phone','email']) {
-    const {input,message}=contactFields[kind];
-    input.addEventListener('input',()=>{versions[kind]++;clearTimeout(timers[kind]);input.setCustomValidity('');input.removeAttribute('aria-invalid');message.hidden=true;message.textContent='';if(kind==='phone'&&input.value.trim()&&!/^\d+$/.test(input.value.trim())){const warning='Số điện thoại chỉ được chứa chữ số.';input.setCustomValidity(warning);input.setAttribute('aria-invalid','true');message.textContent=warning;message.hidden=false;}timers[kind]=setTimeout(()=>checkContact(kind),250);});
-    input.addEventListener('blur',()=>{clearTimeout(timers[kind]);checkContact(kind);});
+    const {input}=contactFields[kind];
+    input.addEventListener('input',()=>{
+      versions[kind]++;
+      clearTimeout(timers[kind]);
+      setContactError(kind);
+      if(kind==='phone'&&input.value.trim()&&!/^\d+$/.test(input.value.trim())) {
+        setContactError(kind,'Số điện thoại chỉ được chứa chữ số.');
+        return;
+      }
+      timers[kind]=setTimeout(()=>checkContact(kind),250);
+    });
+    input.addEventListener('blur',()=>checkContact(kind));
   }
-  form.onsubmit=async e=>{e.preventDefault();const phone=contactFields.phone.input;if(!/^\d+$/.test(phone.value.trim())){checkContact('phone');phone.reportValidity();return;}const duplicates=await Promise.all(['phone','email'].map(async kind=>({kind,duplicate:await checkContact(kind)})));const firstDuplicate=duplicates.find(item=>item.kind==='email'&&item.duplicate);if(firstDuplicate){contactFields[firstDuplicate.kind].input.reportValidity();return;}const formData=Object.fromEntries(new FormData(form));formData.email=formData.customerEmail?.trim()||null;delete formData.customerEmail;try{const record=await api(`/customers${editing?`/${idOf(customer)}`:''}`,{method:editing?'PATCH':'POST',body:JSON.stringify(formData)});closeOverlay();await loadCustomers();toast(record.warnings?.length?'Đã lưu. Số điện thoại đã được dùng bởi khách khác.':editing?'Đã cập nhật khách hàng.':'Đã thêm khách hàng.');}catch(err){toast(err.message);}};
+  form.onsubmit=async e=>{
+    e.preventDefault();
+    await Promise.all(['phone','email'].map(checkContact));
+    if(!form.reportValidity()) return;
+    const formData=Object.fromEntries(new FormData(form));
+    formData.email=formData.customerEmail?.trim()||null;
+    delete formData.customerEmail;
+    try {
+      await api(`/customers${editing?`/${idOf(customer)}`:''}`,{method:editing?'PATCH':'POST',body:JSON.stringify(formData)});
+      closeOverlay();
+      await loadCustomers();
+      toast(editing?'Đã cập nhật khách hàng.':'Đã thêm khách hàng.');
+    } catch(err) {
+      const phone=contactFields.phone.input;
+      if(err.code==='DUPLICATE_PHONE' && phone.value===formData.phone) {
+        setContactError('phone','Số điện thoại này đã được dùng bởi khách hàng khác.');
+        phone.reportValidity();
+      } else toast(err.message);
+    }
+  };
 }
 function enablePasswordVisibility(root) { root.querySelectorAll('input[type="password"]').forEach(input=>{if(input.closest('.password-input'))return;const wrapper=document.createElement('div');wrapper.className='password-input';input.parentNode.insertBefore(wrapper,input);wrapper.append(input);const button=document.createElement('button');button.type='button';button.className='password-toggle';button.setAttribute('aria-label','Hiện mật khẩu');button.setAttribute('aria-pressed','false');button.innerHTML='<svg class="eye-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg><svg class="eye-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 3 18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.2A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7s-3.6 7-10 7a10 10 0 0 1-4-.8"/></svg>';button.addEventListener('click',()=>{const visible=input.type==='password';input.type=visible?'text':'password';button.setAttribute('aria-label',visible?'Ẩn mật khẩu':'Hiện mật khẩu');button.setAttribute('aria-pressed',String(visible));input.focus();});wrapper.append(button);}); }
 function overlay(html) { document.querySelector('#overlay')?.remove(); document.body.insertAdjacentHTML('beforeend',`<div id="overlay">${html}</div>`); enablePasswordVisibility(document.querySelector('#overlay')); } function closeOverlay() { document.querySelector('#overlay')?.remove(); }

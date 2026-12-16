@@ -14,7 +14,7 @@
 | Tổng quan | Owner xem bốn KPI, chọn điểm trên đường doanh số để đọc ngày và tiền, xem tỷ trọng tồn kho trong chú giải. Staff xem hai KPI về sản phẩm. |
 | Danh mục | Owner thêm, đổi tên và xóa danh mục trống. Mở trang sản phẩm để thấy tên mới trong form và bộ lọc. |
 | Sản phẩm và kho | Owner thêm, sửa, chuyển sản phẩm vào danh sách đã xóa hoặc khôi phục. Lịch sử biến động và thông tin trong đơn cũ vẫn được giữ. Tìm theo tên/SKU rồi lọc danh mục và trạng thái. Mở **Xem kho** để nhập hàng. Owner điều chỉnh có lý do và lọc lịch sử. Tổng quan cảnh báo cả hàng **Sắp hết** và **Hết hàng**. |
-| Khách hàng | Tìm, thêm hoặc sửa. Số điện thoại trùng hiện cảnh báo khi lưu. Owner xem lịch sử, ẩn hồ sơ khỏi màn bán hàng và hiện lại khi cần. |
+| Khách hàng | Tìm, thêm hoặc sửa. Khi tạo hoặc sửa hồ sơ, hệ thống từ chối số điện thoại đã thuộc khách khác, kể cả khách đã ẩn. Owner xem lịch sử, ẩn hồ sơ khỏi màn bán hàng và hiện lại khi cần. |
 | Bán hàng | Tìm khách khi gõ. Nếu rỗng, bấm **Thêm khách hàng** hoặc dùng khách vãng lai. Thêm sản phẩm, điền số lượng, chọn thanh toán, hoàn tất. Nếu thiếu hàng, sửa lượng dựa trên tồn API trả về. |
 | Đơn hàng | Lọc theo mã, tên khách, ngày và trạng thái; danh sách có cả khách vãng lai. Bấm mã đơn để mở chi tiết. Owner có thể sửa hoặc hủy đơn; tồn kho phải khớp sau mỗi thao tác. Chọn **In A4** hoặc **In khổ 80 mm** cho đơn hoàn tất. |
 | Báo cáo | Owner chọn ngày/tuần/tháng và phạm vi, xem tổng, tải CSV từ bảng đang hiển thị. Chọn kỳ 7 ngày, 30 ngày hoặc tùy chỉnh cho top sản phẩm. |

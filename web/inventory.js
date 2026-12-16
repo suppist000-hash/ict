@@ -12,7 +12,7 @@ export function customerForm(existing, onSave) {
     const id = existing?._id;
     const customer = await api('/customers' + (id ? '/' + id : ''), { method: id ? 'PATCH' : 'POST', body });
     editor.reset();
-    notify(customer.warnings?.length ? 'Đã lưu. Số điện thoại này đã có trong danh sách.' : 'Đã lưu khách hàng.');
+    notify('Đã lưu khách hàng.');
     await onSave(customer);
   });
 }

@@ -34,6 +34,7 @@ export async function api(path, { method = 'GET', body, signal } = {}) {
   if (response.status === 204) return;
   const result = await response.json();
   if (!response.ok) {
+    if (result.code === 'DUPLICATE_PHONE') throw new Error('Số điện thoại này đã được dùng bởi khách hàng khác.');
     if (result.availableQuantity !== undefined) throw new Error('Không đủ hàng. Tồn hiện tại: ' + result.availableQuantity);
     if (response.status === 401 && !path.startsWith('/auth/change-password')) {
       if (session.token) document.dispatchEvent(new Event('session-ended'));
